@@ -1,75 +1,78 @@
-# A Pharma ERP — Vercel + Local Backend Deployment
+# A Pharma ERP — Vercel + Local Backend Deployment (Tailscale)
 
 ## Architecture
 
 ```
-https://aparma.vercel.app/login   (React frontend on Vercel)
+Browser on a Tailscale-connected device
+   https://aparma.vercel.app/login   (React frontend on Vercel)
         │  HTTPS + JWT
         ▼
-Cloudflare Quick Tunnel           (public HTTPS URL)
+Tailscale Serve (tailnet-only, valid TLS cert)
+   https://desktop-k5lur68.tail6f0eda.ts.net:8444
         │
         ▼
-http://localhost:3000             (Express API — this PC)
+http://localhost:3000             (Express API — this laptop)
         │
         ▼
-localhost:1521/orcl               (Oracle Database 19c — this PC)
+localhost:1521/orcl               (Oracle Database 19c — this laptop)
 ```
 
-Backend and Oracle stay on the local machine. Oracle port 1521 is
-**never** exposed publicly — only the Express API (port 3000) is tunneled.
+- Backend and Oracle stay on the local machine.
+- Oracle port 1521 is **never** exposed — only the Express API is proxied.
+- Tailscale Serve is **tailnet-only** — NOT Funnel, NOT public.
+  Devices without Tailscale cannot reach the API at all.
 
-## Current tunnel URL
+## Tailscale Serve endpoint (verified)
 
 ```
-https://consulting-description-mustang-tiles.trycloudflare.com
+https://desktop-k5lur68.tail6f0eda.ts.net:8444
 ```
 
-> ⚠️ This is a **Cloudflare Quick Tunnel** — the URL is temporary and
-> changes every time `START_TUNNEL.bat` is restarted. When it changes,
-> update `VITE_API_URL` (see below) and redeploy.
->
-> For a **permanent URL**, create a named Cloudflare Tunnel
-> (`cloudflared tunnel login` → `cloudflared tunnel create arpharma`
-> → route a hostname like `api.aparma.example.com`). That requires a
-> free Cloudflare account.
+- Machine: `desktop-k5lur68`, tailnet `tail6f0eda.ts.net`
+- Tailscale IP: `100.74.157.72`
+- Serve config: `--https=8444 → http://localhost:3000` (persists across reboots)
+- Ports 443/8443/10000 are used by other apps' Funnel configs — untouched.
 
-## One-time Vercel setup (required)
+## ⚠️ Required: the browser device must be on Tailscale
 
-The frontend reads the API address from `VITE_API_URL` at **build time**.
+The Vercel frontend runs in the **user's browser**, not on Vercel's servers.
+The API hostname `*.ts.net` only resolves inside your tailnet.
 
-1. Go to https://vercel.com → your project **aparma** → **Settings → Environment Variables**
+- ✅ Works: phone/laptop/PC signed into the same Tailscale account
+- ❌ Fails: any device without Tailscale → DNS won't resolve /
+  connection refused. This is intentional (private network).
+
+To add a device: install Tailscale → sign in with the same account.
+
+## One-time Vercel setup
+
+The frontend reads `VITE_API_URL` at **build time** (see `src/lib/api.ts`).
+
+1. https://vercel.com → project **aparma** → **Settings → Environment Variables**
 2. Add:
    - **Name:** `VITE_API_URL`
-   - **Value:** `https://consulting-description-mustang-tiles.trycloudflare.com`
-   - Environments: **Production** (and Preview if wanted)
-3. **Redeploy**: Deployments → ⋯ → Redeploy (env vars only apply on rebuild)
+   - **Value:** `https://desktop-k5lur68.tail6f0eda.ts.net:8444`
+   - Environments: **Production**
+3. **Redeploy**: Deployments → ⋯ → Redeploy
 
-Do **not** commit real `.env` files — `frontend/.env.production` in the repo
-already contains the tunnel URL as a fallback; the Vercel dashboard value
-takes precedence.
+`frontend/.env.production` in the repo contains the same URL as a
+fallback for local `vite build`; the Vercel dashboard value wins.
 
-## Daily startup (local machine must be on)
+## Daily startup (laptop must be on & awake)
 
 | Order | Action |
 |---|---|
-| 1 | Oracle DB running (`OracleServiceORCL`) |
-| 2 | Double-click **`START_LOCAL_SYSTEM.bat`** — checks Oracle, starts backend (:3000) and tunnel in separate windows |
-| 3 | Open https://aparma.vercel.app/login |
+| 1 | Oracle running (`OracleServiceORCL`) |
+| 2 | Double-click **`START_LOCAL_SYSTEM.bat`** — checks Tailscale+Oracle, starts backend (:3000), configures Serve (:8444) |
+| 3 | On a Tailscale device, open https://aparma.vercel.app/login |
 
-If the PC reboots or the tunnel restarts, the public URL changes —
-re-check the tunnel window, update the Vercel env var, redeploy.
+`START_TUNNEL.bat` re-applies Serve alone; `START_BACKEND.bat` starts
+just the API; `CHECK_CONNECTION.bat` verifies the whole chain.
 
-## Verification
+## Security
 
-Double-click **`CHECK_CONNECTION.bat`** — tests backend health, Oracle
-connectivity, tunnel reachability, and a real login through the tunnel.
-
-## Security notes
-
-- CORS allows **only** `https://aparma.vercel.app` (+ localhost dev).
-  Any other origin is rejected.
-- JWT auth on every `/api` route; login rate-limited (20/15min).
-- DB credentials live only in `backend/.env` (git-ignored).
-- No stack traces or DB errors are returned to clients.
-- Tailscale Funnel was NOT used because all its ports (443/8443/10000)
-  already serve other apps on this machine.
+- CORS allows **only** `https://aparma.vercel.app` + localhost dev origins.
+- Valid Let's-Encrypt-style cert from Tailscale (no browser warnings).
+- JWT auth on every `/api` route; login rate-limited.
+- DB credentials only in `backend/.env` (git-ignored).
+- No Cloudflare anywhere in this setup.
