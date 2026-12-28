@@ -1,0 +1,31 @@
+select 'STEPTMPL', id, name from apex_230200.wwv_flow_step_templates where flow_id=100 order by name
+                                             *
+ERROR at line 1:
+ORA-00942: table or view does not exist
+
+
+select 'REGTMPL', id, name from apex_230200.wwv_flow_region_templates where flow_id=100 order by name
+                                            *
+ERROR at line 1:
+ORA-00942: table or view does not exist
+
+
+select 'FIELDTMPL', id, name from apex_230200.wwv_flow_field_templates where flow_id=100 order by name
+                        *
+ERROR at line 1:
+ORA-00904: "NAME": invalid identifier
+
+
+select 'BTNTMPL', id, name from apex_230200.wwv_flow_button_templates where flow_id=100 order by name
+                      *
+ERROR at line 1:
+ORA-00904: "NAME": invalid identifier
+
+
+select 'LISTTMPL', id, name from apex_230200.wwv_flow_list_templates where flow_id=100 order by name
+                       *
+ERROR at line 1:
+ORA-00904: "NAME": invalid identifier
+
+
+MENUTMPL 9.0709E+18 Breadcrumb

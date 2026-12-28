@@ -1,0 +1,754 @@
+
+TEXT
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+package wwv_flow_create_app_v3 as
+--------------------------------------------------------------------------------
+--
+--  Copyright (c) 2017, 2023, Oracle and/or its affiliates
+--
+--    NAME
+--	wwv_flow_create_app_v3.sql
+--
+--    DESCRIPTION
+--	Extension to create application based on new UI introduced in APEX 5.1.1
+--
+--    MODIFIED (MM/DD/YYYY)
+--    cbcho	01/18/2017 - Created
+--
+--------------------------------------------------------------------------------
+
+--------------------------------------------------------------------------------
+-- Public type definitions
+--------------------------------------------------------------------------------
+type t_theme is record(
+    theme_type	     varchar2(255),
+    id		     number,	   -- PK of wwv_flow_themes
+    theme_style      varchar2(255) -- IMPORTANT: need to keep it as varchar2 as UT passes theme style name and custom theme passes style ID
+    );
+
+type t_feature is record(
+    pwa 		   boolean,
+    push_notifications	   boolean,
+    access_control	   boolean,
+    activity_report	   boolean,
+    notification	   boolean,
+    feedback		   boolean,
+    application_setting    boolean,
+    configuration_setting  boolean,
+    email		   boolean,
+    global_search	   boolean,
+    help		   boolean,
+    theme_selector	   boolean,
+    timezone		   boolean,
+    user_profile	   boolean );
+
+type t_lov is record(
+    display_value    varchar2(4000),
+    return_value     varchar2(4000),
+    template	     varchar2(4000),
+    disp_cond_type   varchar2(255),
+    disp_cond	     varchar2(4000),
+    disp_cond2	     varchar2(4000) );
+
+type t_lov_list is table of t_lov index by binary_integer;
+
+type t_structured_lov is record(
+    table_name	     varchar2(255),
+    display_column   varchar2(255),
+    return_column    varchar2(255) );
+
+type t_ir_col is record(
+    db_column_name	   wwv_flow_worksheet_columns.db_column_name%type,
+    column_label	   wwv_flow_worksheet_columns.column_label%type,
+    column_link 	   wwv_flow_worksheet_columns.column_link%type,
+    column_linktext	   wwv_flow_worksheet_columns.column_linktext%type,
+    format_mask 	   wwv_flow_worksheet_columns.format_mask%type,
+    column_alignment	   wwv_flow_worksheet_columns.column_alignment%type,
+    display_text_as	   wwv_flow_worksheet_columns.display_text_as%type,
+    column_html_expression wwv_flow_worksheet_columns.column_html_expression%type,
+    --
+    lov_id		   wwv_flow_worksheet_columns.rpt_named_lov%type,
+    --
+    help_text		   wwv_flow_worksheet_columns.help_text%type,
+    -- default report settings
+    is_visible		   boolean,
+    sort_order		   number,
+    sort_direction	   varchar2(5),
+    break_order 	   number );
+type t_ir_col_list is table of t_ir_col index by binary_integer;
+
+type t_button is record(
+    name	  varchar2(2000),
+    image_alt	  varchar2(2000),
+    is_hot	  varchar2(1),
+    redirect_url  varchar2(4000) );
+type t_button_list is table of t_button index by binary_integer;
+
+--------------------------------------------------------------------------------
+-- Public constant definitions
+--------------------------------------------------------------------------------
+c_empty_t_lov_list	       t_lov_list;
+c_empty_t_ir_col_list	       t_ir_col_list;
+c_empty_t_button_list	       t_button_list;
+
+c_pg_home		       constant number := 1;
+c_pg_home_alias 	       constant varchar2(10) := 'HOME';
+
+c_page_global		       constant number := 0;
+c_pg_login_page 	       constant number := 9999;
+c_pg_administration	       constant number := 10000;
+c_page_user_settings	       constant number := 20000;
+
+--------------------------------------------------------------------------------
+-- Global variables
+--------------------------------------------------------------------------------
+--
+g_app_id		       number;
+g_theme_id		       number;
+g_schema		       varchar2(255);
+g_feature		       t_feature;
+g_prefix		       varchar2(10);
+g_breadcrumb_id 	       number;
+g_nav_bar_list_id	       number;
+
+-- advanced attribute
+g_short_description	       varchar2(4000);
+g_long_description	       varchar2(4000);
+
+-- page group ID
+g_pg_group_id_admin	       number;
+
+-- build option IDs
+g_bo_acl_id		       number;
+g_bo_activity_rpt_id	       number;
+g_bo_app_notifications_id      number;
+g_bo_app_feedback_id	       number;
+g_bo_app_settings_id	       number;
+g_bo_app_configuration_id      number;
+g_bo_email_framework_id        number;
+g_bo_global_search_id	       number;
+g_bo_help_functionality_id     number;
+g_bo_theme_selector_id	       number;
+g_bo_user_time_zone_support_id number;
+g_bo_user_profiles_id	       number;
+g_bo_email_monitor_id	       number;
+g_bo_job_monitor_id	       number;
+--
+-- authorization scheme IDs
+g_as_admin_id		       number;
+g_as_app_sentry_id	       number;
+g_as_contribution_id	       number;
+
+function enquote_name(
+    p_name in varchar2 ) return varchar2;
+
+function get_pk_column(
+    p_table_owner in varchar2,
+    p_table_name  in varchar2 ) return varchar2;
+
+function get_fk_column(
+    p_table_owner	in varchar2,
+    p_table_name	in varchar2,
+    p_parent_table_name in varchar2 ) return varchar2;
+
+--
+-- get colon delimited list of FK columns of the table
+--
+function get_fk_column(
+    p_table_owner in varchar2,
+    p_table_name  in varchar2 ) return varchar2;
+
+procedure update_region(
+    p_app_id			 in number   default g_app_id,
+    p_page_id			 in number,
+    p_region_id 		 in number,
+    p_region_name		 in varchar2 default null,
+    p_include_in_reg_disp_sel	 in boolean  default null,
+    p_region_css_classes	 in varchar2 default null,
+    p_region_sub_css_classes	 in varchar2 default null,
+    p_region_template_options	 in varchar2 default null,
+    p_component_template_options in varchar2 default null,
+    p_region_attributes 	 in varchar2 default null,
+    p_new_grid_row		 in boolean  default null,
+    p_translate_title		 in boolean  default null,
+    p_ajax_enabled		 in boolean  default null,
+    p_sort_null 		 in varchar2 default null,
+    p_plug_query_strip_html	 in boolean  default null );
+
+procedure create_region_plugin (
+    p_id			  in number  default null,
+    p_app_id			  in number  default g_app_id,
+    p_page_id			  in number,
+    p_title			  in varchar2,
+    p_type			  in varchar2,
+    p_region_name		  in varchar2 default null,
+    p_function_body_language	  in varchar2 default null,
+    p_source			  in varchar2 default null,
+    p_parent_region_id		  in number   default null,
+    p_display_point		  in varchar2 default 'BODY',
+    p_display_sequence		  in number   default 10,
+    p_template_id		  in number   default null,
+    p_region_css_classes	  in varchar2 default null,
+    p_icon_css_classes		  in varchar2 default null,
+    p_region_image		  in varchar2 default null,
+    --
+    p_escape_on_http_output	  in varchar2 default 'Y',
+    p_item_display_point	  in varchar2 default 'ABOVE',
+    p_include_in_reg_disp_sel_yn  in varchar2 default null,
+    p_plug_new_grid		  in boolean  default false,
+    p_plug_new_grid_row 	  in boolean  default true,
+    p_plug_new_grid_column	  in boolean  default true,
+
+TEXT
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    p_ajax_items_to_submit	  in varchar2 default null,
+    --
+    p_list_id			  in number   default null,
+    p_list_template_id		  in number   default null,
+    p_region_template_options	  in varchar2 default null,
+    p_component_template_options  in varchar2 default null,
+    --
+    p_query_row_template	  in number   default null,
+    p_query_headings_type	  in varchar2 default null,
+    p_query_num_rows_type	  in varchar2 default null,
+    p_query_options		  in varchar2 default null,
+    p_query_show_nulls_as	  in varchar2 default null,
+    p_pagination_display_position in varchar2 default null,
+    p_query_num_rows		  in number   default 15,
+    --
+    p_build_option_id		  in number   default null,
+    p_auth_scheme_id		  in number   default null,
+    --
+    p_attribute_01		  in varchar2 default null,
+    p_attribute_02		  in varchar2 default null,
+    p_attribute_03		  in varchar2 default null,
+    p_attribute_04		  in varchar2 default null,
+    p_attribute_05		  in varchar2 default null,
+    p_attribute_06		  in varchar2 default null,
+    p_attribute_07		  in varchar2 default null,
+    p_attribute_08		  in varchar2 default null,
+    p_attribute_09		  in varchar2 default null,
+    p_attribute_10		  in varchar2 default null,
+    p_attribute_11		  in varchar2 default null,
+    p_attribute_12		  in varchar2 default null,
+    p_attribute_13		  in varchar2 default null,
+    p_attribute_14		  in varchar2 default null,
+    p_attribute_15		  in varchar2 default null,
+    p_attribute_16		  in varchar2 default null,
+    p_attribute_17		  in varchar2 default null,
+    p_attribute_18		  in varchar2 default null,
+    p_attribute_19		  in varchar2 default null,
+    p_attribute_20		  in varchar2 default null,
+    p_attribute_21		  in varchar2 default null,
+    p_attribute_22		  in varchar2 default null,
+    p_attribute_23		  in varchar2 default null,
+    p_attribute_24		  in varchar2 default null,
+    p_attribute_25		  in varchar2 default null,
+    p_condition_type		  in varchar2 default null,
+    p_condition_expr		  in varchar2 default null,
+    p_condition_expr2		  in varchar2 default null );
+
+function create_shared_lov(
+    p_app_id	      in number 	  default g_app_id,
+    p_lov_type	      in varchar2,
+    p_named_lov       in varchar2,
+    p_dynamic_lov     in varchar2	  default null,
+    p_structured_lov  in t_structured_lov default null,
+    p_static_lov_list in t_lov_list	  default c_empty_t_lov_list ) return varchar2;
+
+procedure create_page_item (
+    p_id			in number   default null,
+    p_app_id			in number   default g_app_id,
+    p_page_id			in number,
+    p_display_as		in varchar2,
+    p_name			in varchar2 default null,
+    p_source_data_type		in varchar2 default null,
+    p_is_required		in boolean  default null,
+    p_is_primary_key		in boolean  default false,
+    p_is_query_only		in boolean  default false,
+    p_item_sequence		in number   default null,
+    p_item_plug_id		in number   default null,
+    p_item_source_plug_id	in number   default null,
+    p_use_cache_before_default	in varchar2 default 'YES',
+    p_prompt			in varchar2 default null,
+    p_placeholder		in varchar2 default null,
+    p_pre_element_text		in varchar2 default null,
+    p_format_mask		in varchar2 default null,
+    p_source			in varchar2 default null,
+    p_source_type		in varchar2 default 'ALWAYS_NULL',
+    p_item_default		in varchar2 default null,
+    p_item_default_type 	in varchar2 default null,
+    p_named_lov 		in varchar2 default null,
+    p_lov_type			in varchar2 default 'DYNAMIC',
+    p_lov			in varchar2 default null,
+    p_lov_display_extra 	in varchar2 default 'NO',
+    p_lov_display_null		in varchar2 default 'NO',
+    p_lov_null_text		in varchar2 default null,
+    p_lov_cascade_parent_items	in varchar2 default null,
+    p_static_lov_list		in t_lov_list default c_empty_t_lov_list,
+    p_ajax_optimize_refresh	in varchar2 default null,
+    p_cSize			in number   default null,
+    p_cMaxlength		in number   default null,
+    p_cHeight			in number   default null,
+    p_tag_attributes		in varchar2 default null,
+    p_begin_on_new_line 	in varchar2 default 'Y',
+    p_grid_label_column_span	in number   default null,
+    p_display_when		in varchar2 default null,
+    p_display_when_type 	in varchar2 default null,
+    p_field_template		in varchar2 default null,
+    p_tag_css_classes		in varchar2 default null,
+    p_item_css_classes		in varchar2 default null,
+    p_item_icon_css_classes	in varchar2 default null,
+    p_item_template_options	in varchar2 default null,
+    p_restricted_characters	in varchar2 default null,
+    p_escape_on_http_output	in varchar2 default null,
+    p_protection_level		in varchar2 default null,
+    p_is_persistent		in boolean  default true,
+    p_help_text 		in varchar2 default null,
+    p_inline_help_text		in varchar2 default null,
+    --
+    p_read_only_when		in varchar2 default null,
+    p_read_only_when2		in varchar2 default null,
+    p_read_only_when_type	in varchar2 default null,
+    p_read_only_disp_attr	in varchar2 default null,
+    --
+    p_attribute_01		in varchar2 default null,
+    p_attribute_02		in varchar2 default null,
+    p_attribute_03		in varchar2 default null,
+    p_attribute_04		in varchar2 default null,
+    p_attribute_05		in varchar2 default null,
+    p_attribute_06		in varchar2 default null,
+    p_attribute_07		in varchar2 default null,
+    p_attribute_08		in varchar2 default null,
+    p_attribute_09		in varchar2 default null,
+    p_attribute_10		in varchar2 default null,
+    p_attribute_11		in varchar2 default null,
+    p_attribute_12		in varchar2 default null,
+    p_attribute_13		in varchar2 default null,
+    p_attribute_14		in varchar2 default null,
+    p_attribute_15		in varchar2 default null,
+    p_attribute_16		in varchar2 default null,
+    p_attribute_17		in varchar2 default null,
+    p_attribute_18		in varchar2 default null,
+    p_attribute_19		in varchar2 default null,
+    p_attribute_20		in varchar2 default null,
+    p_attribute_21		in varchar2 default null,
+    p_attribute_22		in varchar2 default null,
+    p_attribute_23		in varchar2 default null,
+    p_attribute_24		in varchar2 default null,
+    p_attribute_25		in varchar2 default null );
+
+function create_ir_default_report(
+    p_app_id	in number default g_app_id,
+    p_page_id	in number,
+    p_region_id in number ) return number;
+
+procedure create_ir_modal_page(
+    p_app_id			  in number   default g_app_id,
+    p_page_id			  in number,
+    p_group_id			  in number   default g_pg_group_id_admin,
+    p_title			  in varchar2,
+    p_page_inline_css		  in varchar2 default null,
+    p_help_text 		  in varchar2 default null,
+    --
+    p_show_help_button_always	  in boolean default false,
+    -- ir attributes
+    p_ir_region_id		  in number default null,
+    p_query			  in varchar2,
+    --
+    p_show_detail_link		  in boolean  default false,
+    p_form_page_id		  in number   default null,
+    p_pk1			  in varchar2 default null,
+    --
+    p_column_list		  in t_ir_col_list default c_empty_t_ir_col_list,
+    p_button_list		  in t_button_list default c_empty_t_button_list,
+    --
+    p_ir_disp_when_cond1	  in varchar2 default null,
+    p_ir_disp_when_cond2	  in varchar2 default null,
+    p_ir_disp_condition_type	  in varchar2 default null,
+    -- filter button region
+    p_include_filter		  in boolean  default true,
+    p_filter_region_id		  in number default null,
+    p_da_filter_id		  in number default null,
+    --
+    p_build_option_id		  in number default null,
+    p_auth_scheme_id		  in number default null,
+    p_protection_level		  in varchar2 default null,
+    p_warn_on_unsaved_changes	  in boolean default false );
+
+procedure create_app(
+    p_app_id		       in number,
+    p_app_name		       in varchar2,
+    p_parsing_schema	       in varchar2,
+    p_app_language	       in varchar2,
+    --
+    p_theme		       in t_theme,
+    --
+    p_app_icon_class	       in varchar2 default null,
+    p_app_color_class	       in varchar2 default null,
+    p_app_icon_color_hex       in varchar2 default null,
+    p_nav_position	       in varchar2 default 'SIDE',
+    p_authentication_name      in varchar2 default wwv_flow_authentication_api.c_type_apex_accounts,
+    p_base_table_prefix        in varchar2 default null,
+    p_features		       in varchar2 default null,
+    p_translated_langs	       in varchar2 default null,
+    -- advanced general
+    p_built_with_love	       in boolean  default true,
+    p_learn_app_def	       in boolean  default true,
+    p_learn_existing_apps      in boolean  default true,
+    p_seed_from_app_id	       in number   default null,
+    p_short_description        in varchar2 default null,
+
+TEXT
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    p_long_description	       in varchar2 default null,
+    p_app_version	       in varchar2 default null,
+    p_js_content_del	       in varchar2 default null,
+    p_app_logging	       in boolean  default true,
+    p_app_debugging	       in boolean  default false,
+    -- advanced security
+    p_deep_linking	       in boolean  default false,
+    p_max_session_length_sec   in number   default null,
+    p_max_session_idle_sec     in number   default null,
+    p_session_timeout_warning_sec in number default null,
+    -- advanced globalization
+    p_document_direction       in varchar2 default null,
+    p_date_format	       in varchar2 default null,
+    p_date_time_format	       in varchar2 default null,
+    p_timestamp_format	       in varchar2 default null,
+    p_timestamp_tz_format      in varchar2 default null );
+
+end wwv_flow_create_app_v3;
+package wwv_flow_define_app_v3 as
+--------------------------------------------------------------------------------
+--
+--  Copyright (c) 2017, 2023, Oracle and/or its affiliates
+--
+--    NAME
+--	wwv_flow_define_app_v3.sql
+--
+--    DESCRIPTION
+--     Used to define pages in new create application wizard introduced in APEX 5.1.1
+--
+--    NOTES
+--	This API is unsupported.
+--
+--    MODIFIED (MM/DD/YYYY)
+--     cbcho	01/25/2017 - Created
+--
+--------------------------------------------------------------------------------
+
+--------------------------------------------------------------------------------
+-- Public type definitions
+--------------------------------------------------------------------------------
+type t_chart is record(
+    chart_name	      varchar2(255),
+    chart_type	      varchar2(30),
+    table_name	      varchar2(255),
+    label_column      varchar2(255),
+    value_column      varchar2(255),
+    value_function    varchar2(30),
+    --
+    link_column       varchar2(255),
+    link_key	      varchar2(255),
+    link_to_page      varchar2(255),
+    link_target_key   varchar2(255) );
+
+type t_chart_list is table of t_chart index by pls_integer;
+
+type t_calendar is record(
+    display_column    varchar2(255),
+    start_date_column varchar2(255),
+    end_date_column   varchar2(255),
+    show_time	      varchar2(1) );
+
+type t_table_list is table of varchar2(255) index by pls_integer;
+
+type t_md is record(
+    primary_label_column   varchar2(255),
+    secondary_label_column varchar2(255) );
+
+type t_card is record(
+    layout_type    varchar2(20),
+    title_column   varchar2(255),
+    body_column    varchar2(255),
+    icon_column    varchar2(255) ,
+    badge_column   varchar2(255) );
+
+type t_timeline is record(
+    username_column   varchar2(255),
+    date_column       varchar2(255),
+    event_name_column varchar2(255),
+    desc_column       varchar2(255) );
+
+type t_wizard is record(
+    page_mode	  varchar2(30),
+    page_name_1   varchar2(255),
+    page_name_2   varchar2(255),
+    page_name_3   varchar2(255),
+    page_name_4   varchar2(255),
+    page_name_5   varchar2(255),
+    page_name_6   varchar2(255),
+    page_name_7   varchar2(255),
+    page_name_8   varchar2(255) );
+
+type t_map is record(
+    layer_type		   varchar2(10),
+    geometry_column_type   varchar2(8),
+    geometry_column	   varchar2(128),
+    longitude_column	   varchar2(128),
+    latitude_column	   varchar2(128),
+    extrusion_value_column varchar2(128),
+    value_column	   varchar2(128),
+    heat_value_column	   varchar2(128),
+    tooltip_column	   varchar2(128) );
+
+--------------------------------------------------------------------------------
+-- Public constant definitions
+--------------------------------------------------------------------------------
+c_empty_t_chart_list	 t_chart_list;
+c_empty_t_table_list	 t_table_list;
+
+-- page types
+c_page_blank	      constant varchar2(30) := 'BLANK';
+c_page_ig	      constant varchar2(30) := 'INTERACTIVE_GRID';
+c_page_ir	      constant varchar2(30) := 'INTERACTIVE_RPT';
+c_page_cr	      constant varchar2(30) := 'CLASSIC_RPT';
+c_page_faceted_search constant varchar2(30) := 'FACETED_SEARCH';
+c_page_cards	      constant varchar2(30) := 'CARDS';
+c_page_calendar       constant varchar2(30) := 'CALENDAR';
+c_page_form	      constant varchar2(30) := 'FORM';
+c_page_master_detail  constant varchar2(30) := 'MASTER_DETAIL';
+c_page_list	      constant varchar2(30) := 'LIST';
+c_page_dashboard      constant varchar2(30) := 'DASHBOARD';
+c_page_chart	      constant varchar2(30) := 'CHART';
+c_page_timeline       constant varchar2(30) := 'TIMELINE';
+c_page_wizard	      constant varchar2(30) := 'WIZARD';
+c_page_map	      constant varchar2(30) := 'MAP';
+c_page_smart_filters  constant varchar2(13) := 'SMART_FILTERS';
+
+-- form types
+c_form_on_table       constant varchar2(30) := 'FORM_ON_TABLE';
+c_md_w_selector       constant varchar2(30) := 'MD_ON_TABLE_WITH_SELECTOR';
+c_md_grid	      constant varchar2(30) := 'MD_GRID';
+
+c_page_collection     constant varchar2(255) := 'APEX$CREATE_APP_PAGE';
+c_icons_collection    constant varchar2(255) := 'APEX$CREATE_APP_ICONS';
+c_chart_collection    constant varchar2(255) := 'APEX$CREATE_APP_PAGE_CHART';
+c_column_collection   constant varchar2(255) := 'APEX$CREATE_APP_PAGE_COLUMN';
+
+--------------------------------------------------------------------------------
+-- Global variables
+--------------------------------------------------------------------------------
+--
+
+function md_page_exists return boolean;
+
+function is_home_page(
+    p_page_id in number default null ) return boolean;
+
+function get_internal_page_id(
+    p_page_id  in number ) return number;
+
+function get_page_id(
+    p_internal_page_id	in number ) return number;
+
+function get_valid_tables(
+    p_schema	 in varchar2,
+    p_file_id	 in number ) return wwv_flow_t_varchar2;
+
+procedure init_wizard;
+
+procedure move_page_up(
+    p_page_id  in number );
+
+procedure move_page_down(
+    p_page_id  in number );
+
+function add_page(
+    p_internal_page_id	in number	default null,
+    p_page_name 	in varchar2,
+    p_page_type 	in varchar2,
+    p_page_icon 	in varchar2	default null,
+    p_page_help 	in varchar2	default null,
+    p_schema		in varchar2	default null,
+    p_source_type	in varchar2	default null,
+    p_source		in clob 	default null,
+    p_table_name	in varchar2	default null,
+    p_is_homepage	in boolean	default false,
+    p_is_admin_page	in boolean	default false,
+    --
+    p_fs_report_type	in varchar2	default null,
+    p_facet_columns	in varchar2	default null,
+    p_ig_is_editable	in boolean	default false,
+    p_include_form	in boolean	default false,
+    p_include_report	in boolean	default false,
+    p_form_type 	in varchar2	default null,
+    p_parent_page_id	in number	default null,
+    p_calendar		in t_calendar	default null,
+    p_md		in t_md 	default null,
+    p_card		in t_card	default null,
+    p_timeline		in t_timeline	default null,
+    p_wizard		in t_wizard	default null,
+    p_map		in t_map	default null,
+    p_chart_list	in t_chart_list default c_empty_t_chart_list,
+    p_detail_table_list in t_table_list default c_empty_t_table_list,
+    -- mike
+    p_link_column	in varchar2	default null,
+    p_link_key		in varchar2	default null,
+    p_link_to_page	in varchar2	default null,
+    p_link_target_key	in varchar2	default null ) return number;
+
+TEXT
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+procedure add_page(
+    p_internal_page_id	in number	default null,
+    p_page_name 	in varchar2,
+    p_page_type 	in varchar2,
+    p_page_icon 	in varchar2	default null,
+    p_page_help 	in varchar2	default null,
+    p_schema		in varchar2	default null,
+    p_source_type	in varchar2	default null,
+    p_source		in clob 	default null,
+    p_table_name	in varchar2	default null,
+    p_is_homepage	in boolean	default false,
+    p_is_admin_page	in boolean	default false,
+    --
+    p_fs_report_type	in varchar2	default null,
+    p_facet_columns	in varchar2	default null,
+    p_ig_is_editable	in boolean	default false,
+    p_include_form	in boolean	default false,
+    p_include_report	in boolean	default false,
+    p_parent_page_id	in number	default null,
+    p_form_type 	in varchar2	default null,
+    p_calendar		in t_calendar	default null,
+    p_md		in t_md 	default null,
+    p_card		in t_card	default null,
+    p_timeline		in t_timeline	default null,
+    p_wizard		in t_wizard	default null,
+    p_map		in t_map	default null,
+    p_chart_list	in t_chart_list default c_empty_t_chart_list,
+    p_detail_table_list in t_table_list default c_empty_t_table_list,
+    -- mike
+    p_link_column	in varchar2	default null,
+    p_link_key		in varchar2	default null,
+    p_link_to_page	in varchar2	default null,
+    p_link_target_key	in varchar2	default null ); 		    -- drill down attributes
+
+procedure edit_page(
+    p_page_id		in number,
+    p_page_name 	in varchar2,
+    p_page_type 	in varchar2,
+    p_page_icon 	in varchar2	default null,
+    p_page_help 	in varchar2	default null,
+    p_schema		in varchar2	default null,
+    p_source_type	in varchar2	default null,
+    p_source		in clob 	default null,
+    p_table_name	in varchar2	default null,
+    p_is_homepage	in boolean	default false,
+    p_is_admin_page	in boolean	default false,
+    --
+    p_fs_report_type	in varchar2	default null,
+    p_facet_columns	in varchar2	default null,
+    p_ig_is_editable	in boolean	default false,
+    p_include_form	in boolean	default false,
+    p_include_report	in boolean	default false,
+    p_parent_page_id	in number	default null,
+    p_form_type 	in varchar2	default null,
+    p_calendar		in t_calendar	default null,
+    p_md		in t_md 	default null,
+    p_card		in t_card	default null,
+    p_timeline		in t_timeline	default null,
+    p_wizard		in t_wizard	default null,
+    p_map		in t_map	default null,
+    p_chart_list	in t_chart_list default c_empty_t_chart_list,
+    p_detail_table_list in t_table_list default c_empty_t_table_list,
+    -- mike
+    p_link_column	in varchar2	default null,
+    p_link_key		in varchar2	default null,
+    p_link_to_page	in varchar2	default null,
+    p_link_target_key	in varchar2	default null ); 		    -- drill down attributes
+
+procedure delete_page(
+    p_page_id	  in number );
+
+procedure save_page_id(
+    p_seq_id	  in number,
+    p_new_page_id in number );
+
+procedure save_region_id(
+    p_internal_page_id in number,
+    p_table_name       in varchar2,
+    p_new_region_id    in number );
+
+procedure add_ir_pages(
+    p_schema		  in varchar2,
+    p_selected_rows_json  in varchar2 );
+
+procedure add_page_from_script(
+    p_schema		 in varchar2,
+    p_script_result_id	 in number,
+    --
+    p_app_name		 out varchar2 );
+
+procedure add_page_from_script(
+    p_schema   in varchar2,
+    p_file_id  in number,
+    --
+    p_app_name out varchar2 );
+
+procedure add_page_with_new_table(
+    p_schema	   in varchar2,
+    p_table_name   in varchar2,
+    --
+    p_app_name	   out varchar2 );
+
+--
+-- Sample Data
+--
+
+function get_country_population_data  return clob ;
+function get_project_data	      return clob ;
+function get_emp_data		      return clob ;
+function get_vehical_speed_data       return clob ;
+function get_sales_data 	      return clob ;
+function get_academic_data	      return clob ;
+function get_json_test_data	      return clob ;
+function get_json_only_data	      return clob ;
+
+procedure add_page_from_sample_json(
+    p_json_id	   in number,
+    --
+    p_built_with_love	    out varchar2, -- p5_built_with_love
+    p_learn_app_def	    out varchar2, -- p5_learn_yn
+    p_app_name		    out varchar2, -- p1_app_name
+    p_app_short_desc	    out varchar2, -- p5_app_short_desc
+    p_app_desc		    out varchar2, -- p5_app_desc
+    p_features		    out varchar2, -- p1_features
+    p_theme_style	    out varchar2, -- p1_theme_style
+    p_nav_position	    out varchar2, -- p1_nav_position
+    p_app_icon_class	    out varchar2, -- p1_app_icon_class
+    p_app_color_class	    out varchar2, -- p1_app_color_class
+    p_app_color_hex	    out varchar2, -- p1_app_color_hex
+    p_base_table_prefix     out varchar2, -- p5_base_table_prefix
+    p_primary_language	    out varchar2, -- p1_primary_language
+    p_translated_langs	    out varchar2, -- p1_translated_langs
+    p_authentication	    out varchar2, -- p1_authentication
+    p_app_version	    out varchar2, -- p5_app_version
+    p_app_logging	    out varchar2, -- p5_app_logging
+    p_app_debugging	    out varchar2, -- p5_app_debugging
+    p_document_direction    out varchar2, -- p5_document_direction
+    p_date_format	    out varchar2, -- p5_date_format
+    p_date_time_format	    out varchar2, -- p5_date_time_format
+    p_timestamp_format	    out varchar2, -- p5_timestamp_format
+    p_timestamp_tz_format   out varchar2, -- p5_timestamp_tz_format
+    p_deep_linking	    out varchar2, -- p5_deep_linking
+    p_max_session_length    out varchar2, -- p5_max_session_length
+    p_max_session_idle_time out varchar2 -- p5_max_session_idle_time
+    );
+
+end wwv_flow_define_app_v3;
+
+739 rows selected.
+

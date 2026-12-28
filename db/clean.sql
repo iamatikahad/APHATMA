@@ -1,0 +1,18 @@
+delete from FIN_JOURNAL_D;
+delete from FIN_JOURNAL_H;
+delete from SEC_ROLE_PERMISSION;
+delete from SEC_PERMISSION;
+delete from SEC_USER;
+delete from SEC_ROLE;
+delete from FIN_EXPENSE_CATEGORY;
+delete from FIN_ACCOUNT;
+delete from MED_MANUFACTURER;
+delete from MED_CATEGORY;
+delete from MED_DOSAGE_FORM;
+delete from MED_UNIT;
+delete from ORG_WAREHOUSE;
+delete from ORG_BRANCH;
+delete from ORG_COMPANY;
+delete from ORG_DOC_SEQUENCE;
+delete from AUD_LOG;
+commit;

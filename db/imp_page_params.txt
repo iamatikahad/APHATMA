@@ -1,0 +1,4 @@
+ERROR:
+ORA-01489: result of string concatenation is too long
+
+

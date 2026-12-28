@@ -1,0 +1,12 @@
+set pages 0 lines 200 feedback off heading off
+select table_name, listagg(column_name,', ') within group (order by column_id) cols
+from all_tab_columns where owner='APHARMA' and table_name in (
+'ORG_COMPANY','ORG_BRANCH','ORG_WAREHOUSE','ORG_INVOICE_SERIES',
+'MED_MEDICINE','MED_GENERIC','MED_MANUFACTURER','MED_CATEGORY','MED_DOSAGE_FORM','MED_UNIT',
+'PAR_SUPPLIER','PAR_CUSTOMER','PAR_PAYMENT',
+'PUR_HEADER','PUR_LINE','PUR_PAYMENT','PUR_RETURN_H','PUR_RETURN_D',
+'SAL_HEADER','SAL_LINE','SAL_PAYMENT','SAL_RETURN_H','SAL_RETURN_D',
+'INV_BATCH','INV_STOCK','INV_LEDGER','INV_ADJUSTMENT','INV_ADJUSTMENT_D','INV_TRANSFER_H','INV_TRANSFER_D',
+'FIN_EXPENSE','FIN_JE_HEADER','FIN_JE_LINE','FIN_ACCOUNT',
+'SEC_ROLE','SEC_USER','SEC_ROLE_PERM','SEC_AUDIT_LOG')
+group by table_name order by table_name;

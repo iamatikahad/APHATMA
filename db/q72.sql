@@ -1,0 +1,2 @@
+set pages 0 lines 200 feedback off heading off long 100000
+select line, substr(text,1,150) from all_source where owner='APEX_230200' and name='WWV_FLOW_IMP_PAGE' and type='PACKAGE' and (upper(text) like '%SOURCE_TYPE%' or upper(text) like '%PLUG_SOURCE%' or upper(text) like '%REGION_TYPE%' or upper(text) like '%CREATE_PAGE_PLUG%' or upper(text) like '%CREATE_PAGE_ITEM%' or upper(text) like '%CREATE_PAGE_PROCESS%') order by line;

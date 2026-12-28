@@ -1,0 +1,40 @@
+T 6.6597E+18 Drawer
+T 7.5252E+18 Left Side Column
+T 7.5252E+18 Left and Right Side Columns
+T 7.0997E+18 Login
+T 6.9969E+18 Marquee
+T 7.9776E+18 Minimal (No Navigation)
+T 7.0990E+18 Modal Dialog
+T 7.5252E+18 Right Side Column
+T 9.0709E+18 Standard
+T 7.1203E+18 Wizard Modal Dialog
+select 'PT', id, name from apex_230200.wwv_flow_page_plug_templates where flow_id=100 order by name
+                 *
+ERROR at line 1:
+ORA-00904: "NAME": invalid identifier
+
+
+select 'FT', id, field_template from apex_230200.wwv_flow_field_templates where flow_id=100 order by field_template
+                 *
+ERROR at line 1:
+ORA-00904: "FIELD_TEMPLATE": invalid identifier
+
+
+select 'BT', id, button_template from apex_230200.wwv_flow_button_templates where flow_id=100 order by button_template
+                 *
+ERROR at line 1:
+ORA-00904: "BUTTON_TEMPLATE": invalid identifier
+
+
+select 'LT', id, list_template from apex_230200.wwv_flow_list_templates where flow_id=100 order by list_template
+                 *
+ERROR at line 1:
+ORA-00904: "LIST_TEMPLATE": invalid identifier
+
+
+select 'MT', id, menu_template from apex_230200.wwv_flow_menu_templates where flow_id=100 order by menu_template
+                 *
+ERROR at line 1:
+ORA-00904: "MENU_TEMPLATE": invalid identifier
+
+
