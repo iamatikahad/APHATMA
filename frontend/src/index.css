@@ -43,12 +43,25 @@ tbody tr { transition: background-color .12s ease; }
 .print-only { display: none; }
 @page { size: auto; margin: 10mm; }
 @page receipt80 { size: 80mm auto; margin: 1.5mm; }
+@page receipt58 { size: 58mm auto; margin: 1mm; }
 
-/* ---------- 80mm thermal receipt ---------- */
+/* ---------- thermal / invoice receipt ---------- */
 .receipt {
   width: 72mm; margin: 0 auto; font-family: 'Inter', 'Segoe UI', 'Noto Sans Bengali', 'SolaimanLipi', sans-serif;
   color: #000; font-size: 10.5px; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
+.receipt.paper-58 { width: 50mm; }
+.receipt.paper-a4 { width: 190mm; font-size: 12px; }
+.receipt.fs-small { font-size: 9px; }
+.receipt.fs-small .rc-co { font-size: 11px; }
+.receipt.fs-small .rc-title { font-size: 10.5px; }
+.receipt.fs-large { font-size: 12px; }
+.receipt.fs-large .rc-co { font-size: 15px; }
+.receipt.fs-large .rc-title { font-size: 14px; }
+.paper-a4 .rc-logo { max-width: 25mm; max-height: 25mm; }
+.paper-a4 .rc-items td { font-size: 12px; }
+.paper-a4 .rc-row { font-size: 12px; }
+.rc-kv-solo { margin-top: .5mm; }
 .receipt * { box-sizing: border-box; }
 .rc-head { text-align: center; }
 .rc-logo { max-width: 14mm; max-height: 14mm; object-fit: contain; margin-bottom: 1mm; }
@@ -94,6 +107,8 @@ tbody tr { transition: background-color .12s ease; }
   #print-area, #report-print { position: absolute; left: 0; top: 0; width: 100%; }
   #receipt-print, #receipt-print * { visibility: visible; }
   #receipt-print { position: absolute; left: 0; top: 0; width: 72mm; page: receipt80; }
+  #receipt-print.paper-58 { width: 50mm; page: receipt58; }
+  #receipt-print.paper-a4 { width: 190mm; page: auto; }
   .no-print { display: none !important; }
   .print-only { display: block !important; }
 }

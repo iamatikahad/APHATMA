@@ -3,25 +3,82 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post, put, del, fmt, BASE, getToken } from '../lib/api';
 import MasterPage, { useLookup } from '../components/MasterPage';
 import { Card, PageHeader, Table, Th, Td, Input, Select, Field, Modal, Badge, Empty, Spinner, ErrorBox, Tabs } from '../components/ui';
-import { Plus, Pencil, Trash2, KeyRound, Building2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, KeyRound, Building2, ReceiptText, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../lib/auth';
+import Receipt, { refreshReceiptSettings } from '../components/Receipt';
 
 export default function Admin() {
-  const [tab, setTab] = useState('users');
+  const { user } = useAuth();
+  const isAdmin = user?.role_name === 'ADMIN';
+  const [tab, setTab] = useState(isAdmin ? 'users' : 'security');
+  const tabs: any[] = [{ id: 'security', label: 'My Security' }];
+  if (isAdmin) tabs.push(
+    { id: 'users', label: 'Users' }, { id: 'roles', label: 'Roles & Permissions' },
+    { id: 'audit', label: 'Audit Log' }, { id: 'company', label: 'Company Profile' },
+    { id: 'invoice', label: 'Invoice Settings' }, { id: 'masters', label: 'Masters' },
+  );
   return (
     <div>
-      <PageHeader title="Administration" sub="Users, roles, permissions, audit log and company settings" />
-      <Tabs active={tab} onChange={setTab} tabs={[
-        { id: 'users', label: 'Users' }, { id: 'roles', label: 'Roles & Permissions' },
-        { id: 'audit', label: 'Audit Log' }, { id: 'company', label: 'Company Settings' },
-        { id: 'masters', label: 'Masters' },
-      ]} />
-      {tab === 'users' && <UsersTab />}
-      {tab === 'roles' && <RolesTab />}
-      {tab === 'audit' && <AuditTab />}
-      {tab === 'company' && <CompanyTab />}
-      {tab === 'masters' && <MastersTab />}
+      <PageHeader title="Administration" sub={isAdmin ? 'Users, roles, permissions, audit log and company settings' : 'Manage your account security'} />
+      <Tabs active={tab} onChange={setTab} tabs={tabs} />
+      {tab === 'security' && <SecurityTab />}
+      {tab === 'users' && isAdmin && <UsersTab />}
+      {tab === 'roles' && isAdmin && <RolesTab />}
+      {tab === 'audit' && isAdmin && <AuditTab />}
+      {tab === 'company' && isAdmin && <CompanyTab />}
+      {tab === 'invoice' && isAdmin && <InvoiceTab />}
+      {tab === 'masters' && isAdmin && <MastersTab />}
     </div>
+  );
+}
+
+// ---------- self-service: change own username / password ----------
+function SecurityTab() {
+  const { user, setSession } = useAuth();
+  const [f, setF] = useState({ current_password: '', new_username: '', confirm_username: '', new_password: '', confirm_password: '' });
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  const usernameChanged = f.new_username.trim() && f.new_username.trim().toLowerCase() !== (user?.username || '').toLowerCase();
+  const pwChanged = !!f.new_password;
+  const save = async () => {
+    setErr(''); setMsg('');
+    if (usernameChanged && f.new_username.trim() !== f.confirm_username.trim()) return setErr('New usernames do not match');
+    if (pwChanged && f.new_password !== f.confirm_password) return setErr('New passwords do not match');
+    if (!usernameChanged && !pwChanged) return setErr('Enter a new username and/or new password');
+    if (pwChanged && f.new_password.length < 8) return setErr('Password must be at least 8 characters');
+    setBusy(true);
+    try {
+      const r: any = await post('/api/auth/change-credentials', {
+        current_password: f.current_password,
+        ...(usernameChanged ? { new_username: f.new_username.trim(), confirm_username: f.confirm_username.trim() } : {}),
+        ...(pwChanged ? { new_password: f.new_password, confirm_password: f.confirm_password } : {}),
+      });
+      setSession(r.token, r.refreshToken, r.user);
+      setMsg('Credentials updated — all other sessions were signed out.');
+      setF({ current_password: '', new_username: '', confirm_username: '', new_password: '', confirm_password: '' });
+    } catch (e: any) { setErr(e.message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Card className="max-w-2xl p-5">
+      <div className="mb-4 flex items-center gap-2 text-sm font-bold text-navy-900"><ShieldCheck size={17} /> My Account Security</div>
+      <div className="mb-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+        Signed in as <b>{user?.full_name}</b> ({user?.username} · {user?.role_name})
+      </div>
+      {err && <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{err}</div>}
+      {msg && <div className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{msg}</div>}
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Current Password *" className="col-span-2"><Input type="password" value={f.current_password} onChange={set('current_password')} autoComplete="current-password" /></Field>
+        <Field label="New Username"><Input value={f.new_username} onChange={set('new_username')} placeholder={user?.username} /></Field>
+        <Field label="Confirm New Username"><Input value={f.confirm_username} onChange={set('confirm_username')} /></Field>
+        <Field label="New Password"><Input type="password" value={f.new_password} onChange={set('new_password')} autoComplete="new-password" /></Field>
+        <Field label="Confirm New Password"><Input type="password" value={f.confirm_password} onChange={set('confirm_password')} autoComplete="new-password" /></Field>
+      </div>
+      <p className="mt-2 text-xs text-slate-400">Password policy: min 8 characters with letters and numbers. Changing credentials signs out all other sessions.</p>
+      <div className="mt-4 flex justify-end"><button className="btn-emerald" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Update Credentials'}</button></div>
+    </Card>
   );
 }
 
@@ -68,7 +125,7 @@ function UsersTab() {
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.user_id ? `Edit User — ${edit.username}` : 'New User'}>
         <ErrorBox msg={err} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Username *"><Input value={edit?.username || ''} disabled={!!edit?.user_id} onChange={e => setEdit({ ...edit, username: e.target.value })} /></Field>
+          <Field label="Username *"><Input value={edit?.username || ''} onChange={e => setEdit({ ...edit, username: e.target.value })} /></Field>
           <Field label="Full Name *"><Input value={edit?.full_name || ''} onChange={e => setEdit({ ...edit, full_name: e.target.value })} /></Field>
           <Field label={edit?.user_id ? 'New Password (blank = keep)' : 'Password *'}><Input type="password" value={edit?.password || ''} onChange={e => setEdit({ ...edit, password: e.target.value })} /></Field>
           <Field label="Role">
@@ -83,7 +140,7 @@ function UsersTab() {
           </Field>
           <Field label="Status">
             <Select value={edit?.is_active || 'Y'} onChange={e => setEdit({ ...edit, is_active: e.target.value })}>
-              <option value="Y">Active</option><option value="I">Disabled</option>
+              <option value="Y">Active</option><option value="N">Disabled</option>
             </Select>
           </Field>
           <Field label="Email" className="col-span-2"><Input value={edit?.email || ''} onChange={e => setEdit({ ...edit, email: e.target.value })} /></Field>
@@ -205,12 +262,20 @@ function CompanyTab() {
           <Field label="Address" className="col-span-2"><Input value={cur.address || ''} onChange={set('address')} /></Field>
           <Field label="Phone"><Input value={cur.phone || ''} onChange={set('phone')} /></Field>
           <Field label="Email"><Input value={cur.email || ''} onChange={set('email')} /></Field>
-          <Field label="Tax ID / BIN"><Input value={cur.tax_id || ''} onChange={set('tax_id')} /></Field>
-          <Field label="Currency Symbol"><Input value={cur.currency_symbol || ''} onChange={set('currency_symbol')} /></Field>
+          <Field label="Website"><Input value={cur.website || ''} onChange={set('website')} placeholder="www.example.com" /></Field>
+          <Field label="Business Reg. No"><Input value={cur.business_reg_no || ''} onChange={set('business_reg_no')} /></Field>
+          <Field label="Trade License No"><Input value={cur.trade_license_no || ''} onChange={set('trade_license_no')} /></Field>
+          <Field label="Tax / VAT Reg. No (TIN)"><Input value={cur.tax_id || ''} onChange={set('tax_id')} /></Field>
+          <Field label="Country"><Input value={cur.country || ''} onChange={set('country')} /></Field>
+          <Field label="Time Zone"><Input value={cur.time_zone || ''} onChange={set('time_zone')} placeholder="Asia/Dhaka" /></Field>
+          <Field label="Currency Code"><Input value={cur.currency_code || ''} onChange={set('currency_code')} placeholder="BDT" maxLength={3} /></Field>
+          <Field label="Currency Symbol"><Input value={cur.currency_symbol || ''} onChange={set('currency_symbol')} placeholder="৳" maxLength={5} /></Field>
           <Field label="Invoice Prefix"><Input value={cur.invoice_prefix || ''} onChange={set('invoice_prefix')} /></Field>
           <Field label="Purchase Prefix"><Input value={cur.purchase_prefix || ''} onChange={set('purchase_prefix')} /></Field>
-          <Field label="Near Expiry Days (alert)"><Input type="number" value={cur.near_expiry_days ?? ''} onChange={set('near_expiry_days')} /></Field>
-          <Field label="Footer Message" className="col-span-2"><Input value={cur.footer_message || ''} onChange={set('footer_message')} placeholder="Thank you! Get well soon." /></Field>
+          <Field label="Return Prefix"><Input value={cur.return_prefix || ''} onChange={set('return_prefix')} /></Field>
+          <Field label="Near Expiry Days (alert)"><Input type="number" min={0} value={cur.near_expiry_days ?? ''} onChange={set('near_expiry_days')} /></Field>
+          <Field label="Low Stock Alert Qty"><Input type="number" min={0} value={cur.low_stock_default ?? ''} onChange={set('low_stock_default')} /></Field>
+          <Field label="Receipt Footer Message" className="col-span-2"><Input value={cur.footer_message || ''} onChange={set('footer_message')} placeholder="Thank you! Get well soon." /></Field>
         </div>
       )}
       <LogoBox />
@@ -258,6 +323,111 @@ function LogoBox() {
       </div>
       <label className={`btn-outline cursor-pointer ${busy ? 'opacity-50' : ''}`}>{busy ? 'Uploading…' : 'Upload'}<input type="file" accept="image/*" className="hidden" onChange={upload} /></label>
       {logoUrl && <button className="btn-ghost text-red-500" onClick={remove}>Remove</button>}
+    </div>
+  );
+}
+
+// ---------- invoice / receipt settings with live preview ----------
+const PREVIEW_HEADER: any = {
+  inv_no: 'INV-2026-000001', sale_date: new Date().toISOString(),
+  customer_name: 'Sample Customer', cust_phone: '01700000000',
+  cashier_name: 'System Administrator', company_name: 'A Pharma ERP',
+  company_address: '123 Pharmacy Street, Dhaka', company_phone: '+880-2-0000000',
+  company_email: 'info@apharma.com', company_website: 'www.apharma.com',
+  company_tax_id: 'TIN-000000000', branch_name: 'Main Branch',
+  subtotal: 570, discount_amt: 20, net_amount: 550, paid_amount: 550, change_amount: 0, due_amount: 0,
+};
+const PREVIEW_LINES = [
+  { sal_dtl_id: 1, med_name: 'Napa Extend 650mg Tablet', med_code: 'MED-001', qty: 2, rate: 150, amount: 300 },
+  { sal_dtl_id: 2, med_name: 'Seclo 20mg Capsule (Very Long Medicine Name For Testing Layout)', med_code: 'MED-002', qty: 1, rate: 270, amount: 270 },
+];
+const PREVIEW_PAYMENTS = [{ method: 'CASH', amount: 550 }];
+
+function InvoiceTab() {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ['invoice-settings'], queryFn: () => get('/api/invoice-settings') });
+  const { data: company } = useQuery({ queryKey: ['company'], queryFn: () => get('/api/company') });
+  const [f, setF] = useState<any>(null);
+  const [msg, setMsg] = useState('');
+  const cur = f || data?.row || {};
+  const set = (k: string) => (e: any) => setF({ ...(f || data?.row || {}), [k]: e.target.type === 'checkbox' ? (e.target.checked ? 'Y' : 'N') : e.target.value });
+  const save = async () => {
+    try {
+      await put('/api/invoice-settings', f);
+      refreshReceiptSettings();
+      qc.invalidateQueries({ queryKey: ['invoice-settings'] });
+      setMsg('Invoice settings saved — new receipts use them immediately'); setF(null);
+    } catch (e: any) { setMsg(e.message); }
+  };
+  const Tog = ({ k, label }: any) => (
+    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
+      <input type="checkbox" checked={cur[k] === 'Y'} onChange={set(k)} className="h-4 w-4 accent-emerald-600" /> {label}
+    </label>
+  );
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="p-5">
+        <div className="mb-4 flex items-center gap-2 text-sm font-bold text-navy-900"><ReceiptText size={17} /> Receipt / Invoice Settings</div>
+        {msg && <div className="mb-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">{msg}</div>}
+        {!data ? <Spinner /> : (
+          <div className="space-y-4">
+            <div>
+              <div className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Show on receipt</div>
+              <div className="grid grid-cols-2 gap-2">
+                <Tog k="show_logo" label="Company Logo" />
+                <Tog k="show_customer" label="Customer Info" />
+                <Tog k="show_customer_phone" label="Customer Phone" />
+                <Tog k="show_branch" label="Branch Name" />
+                <Tog k="show_tax" label="Tax / VAT ID" />
+                <Tog k="show_discount" label="Discount Row" />
+                <Tog k="show_payment_method" label="Payment Method" />
+                <Tog k="show_paid" label="Paid Amount" />
+                <Tog k="show_change" label="Change Amount" />
+                <Tog k="show_due" label="Due Amount" />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="Paper Size">
+                <Select value={cur.paper_size || '80mm'} onChange={set('paper_size')}>
+                  <option value="80mm">80mm Thermal</option><option value="58mm">58mm Thermal</option><option value="A4">A4 / Plain</option>
+                </Select>
+              </Field>
+              <Field label="Font Size">
+                <Select value={cur.font_size || 'normal'} onChange={set('font_size')}>
+                  <option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option>
+                </Select>
+              </Field>
+              <Field label="Print Margin">
+                <Select value={cur.print_margin || '1.5mm'} onChange={set('print_margin')}>
+                  <option value="1mm">1mm</option><option value="1.5mm">1.5mm</option><option value="2mm">2mm</option><option value="3mm">3mm</option>
+                </Select>
+              </Field>
+            </div>
+            <Field label="Custom Terms & Conditions (one per line — blank = default Bengali terms)">
+              <textarea className="input min-h-28 font-mono text-xs" value={cur.terms_text || ''} onChange={set('terms_text')} placeholder="ঔষধ বিক্রয়ের শর্তাবলী..." />
+            </Field>
+          </div>
+        )}
+        <div className="mt-4 flex justify-end"><button className="btn-emerald" onClick={save} disabled={!f}>Save Invoice Settings</button></div>
+      </Card>
+      <Card className="p-5">
+        <div className="mb-3 text-sm font-bold text-navy-900">Live Preview</div>
+        <div className="max-h-[70vh] overflow-auto rounded-lg bg-slate-100 p-4">
+          <Receipt
+            settings={{ ...cur, company_name: company?.row?.company_name || cur.company_name }}
+            header={{ ...PREVIEW_HEADER,
+              company_name: company?.row?.company_name || PREVIEW_HEADER.company_name,
+              company_address: company?.row?.address || PREVIEW_HEADER.company_address,
+              company_phone: company?.row?.phone || PREVIEW_HEADER.company_phone,
+              company_email: company?.row?.email || PREVIEW_HEADER.company_email,
+              company_website: company?.row?.website || PREVIEW_HEADER.company_website,
+              company_tax_id: company?.row?.tax_id || PREVIEW_HEADER.company_tax_id,
+            }}
+            lines={PREVIEW_LINES} payments={PREVIEW_PAYMENTS}
+          />
+        </div>
+        <p className="mt-2 text-xs text-slate-400">Preview uses sample data — real invoices pull live company & invoice data. Historical invoices are unaffected by design changes.</p>
+      </Card>
     </div>
   );
 }

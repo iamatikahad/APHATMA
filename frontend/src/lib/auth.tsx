@@ -3,8 +3,8 @@ import { api, getToken, setToken, getRefresh, setRefresh, clearToken, BASE } fro
 
 export interface User { user_id: number; username: string; full_name: string; role_name: string; branch_id: number; is_active: string }
 
-const Ctx = createContext<{ user: User | null; loading: boolean; login: (u: string, p: string) => Promise<void>; logout: () => void }>({
-  user: null, loading: true, login: async () => {}, logout: () => {},
+const Ctx = createContext<{ user: User | null; loading: boolean; login: (u: string, p: string) => Promise<void>; logout: () => void; setSession: (t: string, r: string, u: User) => void }>({
+  user: null, loading: true, login: async () => {}, logout: () => {}, setSession: () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -25,7 +25,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (rt) fetch(BASE + '/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) }).catch(() => {});
     clearToken(); setUser(null); window.location.href = '/login';
   };
+  const setSession = (t: string, r: string, u: User) => { setToken(t); setRefresh(r); setUser(u); };
 
-  return <Ctx.Provider value={{ user, loading, login, logout }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, loading, login, logout, setSession }}>{children}</Ctx.Provider>;
 }
 export const useAuth = () => useContext(Ctx);
