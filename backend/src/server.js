@@ -10,7 +10,24 @@ import { logError } from './logger.js';
 const app = express();
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : true }));
+// CORS: explicit allowlist only — production frontend + local dev origins.
+// Extra origins can be added via CORS_ORIGIN env (comma-separated).
+const allowedOrigins = new Set([
+  'https://aparma.vercel.app',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  ...(process.env.CORS_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean),
+]);
+app.use(cors({
+  origin: (origin, cb) => {
+    // no Origin header = server-to-server / curl / mobile — allow
+    if (!origin || allowedOrigins.has(origin)) return cb(null, true);
+    return cb(null, false);
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  maxAge: 600,
+}));
 app.use(express.json({ limit: '5mb' }));
 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false,

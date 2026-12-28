@@ -24,14 +24,19 @@ async function tryRefresh(): Promise<boolean> {
 }
 
 export async function api<T = any>(path: string, opts: RequestInit = {}, _retried = false): Promise<T> {
-  const res = await fetch(BASE + path, {
-    ...opts,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
-      ...(opts.headers || {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(BASE + path, {
+      ...opts,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
+        ...(opts.headers || {}),
+      },
+    });
+  } catch {
+    throw new Error('Cannot reach the server. Please check your internet connection and try again.');
+  }
   if (res.status === 401) {
     if (path.startsWith('/api/auth/') || _retried) { clearToken(); window.location.href = '/login'; throw new Error('Unauthorized'); }
     refreshing = refreshing || tryRefresh().finally(() => { refreshing = null; });
