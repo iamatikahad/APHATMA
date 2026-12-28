@@ -5,7 +5,7 @@ cd /d "%~dp0"
 echo.
 echo  ============================================
 echo   A PHARMA ERP - START LOCAL SYSTEM
-echo   Vercel Frontend -^> Tailscale Serve -^> Local API -^> Oracle
+echo   Vercel Frontend -^> Tailscale Funnel -^> Local API -^> Oracle
 echo  ============================================
 echo.
 
@@ -44,21 +44,21 @@ if errorlevel 1 (
     echo       Backend healthy.
 )
 
-echo  [4/4] Configuring Tailscale Serve (HTTPS :8444 -^> :3000)...
-tailscale serve --bg --yes --https=8444 http://localhost:3000 >nul 2>nul
+echo  [4/4] Configuring Tailscale Funnel (public HTTPS :10000/apharma -^> :3000)...
+tailscale funnel --bg --yes --https=10000 --set-path=/apharma http://localhost:3000 >nul 2>nul
 if errorlevel 1 (
-    echo  WARNING: Could not configure Tailscale Serve - run START_TUNNEL.bat manually.
+    echo  WARNING: Could not configure Tailscale Funnel - run START_TUNNEL.bat manually.
 ) else (
-    echo       Serve configured: https://desktop-k5lur68.tail6f0eda.ts.net:8444
+    echo       Funnel configured: https://desktop-k5lur68.tail6f0eda.ts.net:10000/apharma
 )
 
 echo.
 echo  ============================================
 echo   DONE.
 echo   - Backend API : http://localhost:3000
-echo   - Tailnet API : https://desktop-k5lur68.tail6f0eda.ts.net:8444
+echo   - Public API  : https://desktop-k5lur68.tail6f0eda.ts.net:10000/apharma
 echo   - Frontend    : https://aparma.vercel.app/login
-echo     (must be opened from a Tailscale-connected device)
+echo     (reachable from anywhere - backend enforces JWT auth)
 echo   Verify everything with CHECK_CONNECTION.bat
 echo  ============================================
 echo.

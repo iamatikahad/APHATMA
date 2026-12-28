@@ -1,10 +1,10 @@
 @echo off
-title A Pharma ERP - Start Tailscale Serve
+title A Pharma ERP - Start Tailscale Funnel
 cd /d "%~dp0"
 
 echo.
 echo  ============================================
-echo   A PHARMA ERP - TAILSCALE SERVE
+echo   A PHARMA ERP - TAILSCALE FUNNEL (PUBLIC)
 echo  ============================================
 echo.
 
@@ -31,33 +31,32 @@ echo  Checking backend on port 3000...
 curl -s -m 5 http://localhost:3000/api/health >nul 2>nul
 if errorlevel 1 (
     echo  WARNING: Backend is not responding on :3000.
-    echo  Start it first with START_BACKEND.bat - serve will still start,
+    echo  Start it first with START_BACKEND.bat - funnel will still start,
     echo  but API calls will fail until the backend is running.
 )
 
 echo.
-echo  Configuring Tailscale Serve -^> https port 8444 -^> localhost:3000
-echo  (tailnet-only - NOT public internet)
+echo  Configuring Tailscale Funnel -^> https://desktop-k5lur68.tail6f0eda.ts.net:10000/apharma
+echo  ^(PUBLIC internet - path-mounted so existing funnel services are untouched^)
 echo.
-tailscale serve --bg --yes --https=8444 http://localhost:3000
+tailscale funnel --bg --yes --https=10000 --set-path=/apharma http://localhost:3000
 if errorlevel 1 (
     echo.
-    echo  ERROR: Could not configure Tailscale Serve.
+    echo  ERROR: Could not configure Tailscale Funnel.
     pause
     exit /b 1
 )
 
 echo.
-echo  --- Tailscale Serve status ---
-tailscale serve status
+echo  --- Tailscale Funnel status ---
+tailscale funnel status
 echo.
 echo  ============================================
-echo   SERVE READY (tailnet devices only)
+echo   FUNNEL READY (public HTTPS)
 echo.
-echo   API base URL for Vercel VITE_API_URL:
-echo   https://desktop-k5lur68.tail6f0eda.ts.net:8444
+echo   Public API base URL for Vercel VITE_API_URL:
+echo   https://desktop-k5lur68.tail6f0eda.ts.net:10000/apharma
 echo.
-echo   (confirmed hostname - see 'tailscale serve status' above)
 echo   Set it in Vercel -^> Settings -^> Environment Variables
 echo   then REDEPLOY the frontend.
 echo  ============================================
