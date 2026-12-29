@@ -25,7 +25,10 @@ export default function MasterPage({ title, endpoint, cols, searchCols, initial,
     if (missing) return setErr(`${missing.label} is required`);
     try {
       const body: any = {};
-      for (const c of cols) if (edit[c.key] !== undefined && edit[c.key] !== '') body[c.key] = edit[c.key];
+      for (const c of cols) if (edit[c.key] !== undefined && edit[c.key] !== '') {
+        const v = edit[c.key];
+        body[c.key] = typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : v;
+      }
       if (edit[pk]) await put(`${endpoint}/${edit[pk]}`, body); else await post(endpoint, body);
       setEdit(null); qc.invalidateQueries({ queryKey: [endpoint] });
     } catch (e: any) { setErr(e.message); }
@@ -58,7 +61,17 @@ export default function MasterPage({ title, endpoint, cols, searchCols, initial,
                 ))}
                 <Td>
                   <div className="flex gap-1">
-                    <button className="btn-ghost !px-2 !py-1 text-navy-600" onClick={() => setEdit({ ...r })}><Pencil size={15} /></button>
+                    {(() => {
+                      const editing = !!edit && edit[pk] != null && String(edit[pk]) === String(r[pk]);
+                      return (
+                        <button className="btn-ghost !px-2 !py-1" title="Edit"
+                          onClick={() => setEdit({ ...r })}>
+                          <Pencil size={15} strokeWidth={editing ? 0 : 1.8}
+                            fill={editing ? 'currentColor' : 'none'}
+                            className={editing ? 'text-navy-700' : 'text-navy-600'} />
+                        </button>
+                      );
+                    })()}
                     <button className="btn-ghost !px-2 !py-1 text-red-500" onClick={() => remove(r[pk])}><Trash2 size={15} /></button>
                   </div>
                 </Td>

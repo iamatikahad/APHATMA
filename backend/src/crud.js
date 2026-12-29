@@ -2,23 +2,33 @@ import oracledb from 'oracledb';
 import { q, one, tx, exec } from './db.js';
 import { friendlyError } from './logger.js';
 
+// trim + collapse internal whitespace so multi-word values store cleanly
+const normStr = v => typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : v;
+// split a free-text query into alphanumeric tokens for any-order matching
+const queryTerms = s => String(s || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+
 // Generic list+get+create+update+delete for simple masters.
 // cfg: { pk, cols:[names], order, where, searchCols:[cols for q filter], guards:{delete?:fn} }
 export function mountCrud(app, base, table, cfg) {
   const { pk='ID', cols, order, where='', searchCols=[], pkName, uniqueCols=[], softStatus } = cfg;
   const pkc = pkName || pk.toLowerCase();
   const colSql = cols.join(',');
-  const searchSql = searchCols.length
-    ? ` and (upper(${searchCols.map(c=>`coalesce(to_char(${c}),'')`).join("||' '||")}) like upper('%'||:q||'%'))` : '';
 
   app.get(base, async (req,res)=>{
     try{
-      const binds={}; let sql=`select ${colSql} from ${table} where 1=1 ${where} ${searchCols.length? 'and 1=1 '+searchSql : ''}`;
-      if(searchCols.length) binds.q=req.query.q||'';
+      const binds={}; let sql=`select ${colSql} from ${table} where 1=1 ${where}`;
       // bind any :param placeholders in the static where clause from query string
       for(const m of (where.match(/:(\w+)/g)||[])){
         const name=m.slice(1);
         binds[name]=req.query[name] ?? null;
+      }
+      // multi-word search: every query token must appear (any order) in the
+      // concatenated searchable columns — case-insensitive substring per token
+      const terms = queryTerms(req.query.q);
+      if(searchCols.length && terms.length){
+        const concat = searchCols.map(c=>`coalesce(to_char(${c}),'')`).join("||' '||");
+        sql += ` and (${terms.map((_,i)=>`instr(upper(${concat}),upper(:q${i}))>0`).join(' and ')})`;
+        terms.forEach((t,i)=>binds['q'+i]=t);
       }
       if(order) sql+=` order by ${order}`;
       const limit = Math.min(parseInt(req.query.limit)||200, 1000);
@@ -36,6 +46,7 @@ export function mountCrud(app, base, table, cfg) {
   app.post(base, async (req,res)=>{
     try{
       const b=req.body||{}; const names=cols.filter(c=>b[c]!==undefined && c!==pkc);
+      names.forEach(n=>{ b[n]=normStr(b[n]); });
       if(cfg.autoCode && (b[cfg.autoCode.col]===undefined||b[cfg.autoCode.col]==='')){
         const { pool: p2 } = await import('./db.js');
         const c2 = await p2.getConnection();
@@ -49,7 +60,7 @@ export function mountCrud(app, base, table, cfg) {
       if(!names.length) return res.status(400).json({error:'No fields'});
       for(const uc of uniqueCols){
         if(b[uc.col]===undefined||b[uc.col]==='') continue;
-        const dup=await one(`select ${pkc} id from ${table} where upper(trim(${uc.col}))=upper(trim(:v)) and ${pkc}<>nvl(:ex,-1)`,{v:b[uc.col],ex:req.body.excludeId??-1});
+        const dup=await one(`select ${pkc} id from ${table} where regexp_replace(upper(trim(${uc.col})),'[[:space:]]+',' ')=upper(:v) and ${pkc}<>nvl(:ex,-1)`,{v:normStr(b[uc.col]),ex:req.body.excludeId??-1});
         if(dup) return res.status(409).json({error:`Duplicate ${uc.label||uc.col}: ${b[uc.col]}`});
       }
       const { pool } = await import('./db.js');
@@ -69,16 +80,18 @@ export function mountCrud(app, base, table, cfg) {
   app.put(`${base}/:id`, async (req,res)=>{
     try{
       const b=req.body||{}; const names=cols.filter(c=>b[c]!==undefined && c!==pkc);
+      names.forEach(n=>{ b[n]=normStr(b[n]); });
       if(!names.length) return res.status(400).json({error:'No fields'});
       for(const uc of uniqueCols){
         if(b[uc.col]===undefined||b[uc.col]==='') continue;
-        const dup=await one(`select ${pkc} id from ${table} where upper(trim(${uc.col}))=upper(trim(:v)) and ${pkc}<>:id`,{v:b[uc.col],id:req.params.id});
+        const dup=await one(`select ${pkc} id from ${table} where regexp_replace(upper(trim(${uc.col})),'[[:space:]]+',' ')=upper(:v) and ${pkc}<>:id`,{v:normStr(b[uc.col]),id:req.params.id});
         if(dup) return res.status(409).json({error:`Duplicate ${uc.label||uc.col}: ${b[uc.col]}`});
       }
       const sql=`update ${table} set ${names.map(n=>`${n}=:${n}`).join(',')} where ${pkc}=:id`;
       const binds={id:req.params.id}; names.forEach(n=>binds[n]=b[n]);
       const conn=await (await import('./db.js')).pool.getConnection();
       try{ await conn.execute(sql,binds); await conn.commit(); } finally{ await conn.close(); }
+      if(cfg.afterUpdate){ try{ await cfg.afterUpdate(req.params.id, b); }catch(_){} }
       res.json({ok:true});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });

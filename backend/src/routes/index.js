@@ -39,9 +39,15 @@ export function mountRoutes(app) {
       if(st==='ALL') { /* no status filter */ }
       else if(st==='I') { sql+=` and m.status='I'`; }
       else { sql+=` and m.status='A'`; }
-      if(req.query.q){ sql+=` and (upper(m.med_name) like upper('%'||:q||'%') or upper(m.generic_name) like upper('%'||:q||'%')
-        or upper(m.med_code) like upper('%'||:q||'%') or upper(m.barcode) like upper('%'||:q||'%')
-        or upper(mf.manufacturer_name) like upper('%'||:q||'%'))`; b.q=req.query.q; }
+      if(req.query.q){
+        // multi-word any-order search: every token must appear in the
+        // combined searchable text (name, generic, mfr, code, barcode, strength)
+        const terms=String(req.query.q).toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+        if(terms.length){
+          const hay=`upper(nvl(m.med_name,'')||' '||nvl(m.generic_name,'')||' '||nvl(gg.generic_name,'')||' '||nvl(mf.manufacturer_name,'')||' '||nvl(m.med_code,'')||' '||nvl(m.barcode,'')||' '||nvl(m.strength,''))`;
+          sql+=` and (${terms.map((_,i)=>{b['q'+i]=terms[i];return `instr(${hay},upper(:q${i}))>0`;}).join(' and ')})`;
+        }
+      }
       if(req.query.category) { sql+=` and m.category_id=:cat`; b.cat=req.query.category; }
       sql+=` order by m.med_name offset :off rows fetch next :lim rows only`;
       b.off=parseInt(req.query.offset)||0; b.lim=Math.min(parseInt(req.query.limit)||50,200);

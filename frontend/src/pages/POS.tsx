@@ -141,7 +141,7 @@ export default function POS() {
                 {(meds?.rows || []).map((m: any) => (
                   <tr key={m.med_id} className="cursor-pointer hover:bg-brand-50/60" onClick={() => addMed(m)}>
                     <td className="td"><div className="font-semibold text-navy-900">{m.med_name}</div><div className="text-xs text-slate-400">{m.med_code} {m.strength && `· ${m.strength}`}</div></td>
-                    <td className="td text-slate-500">{m.generic_name}</td>
+                    <td className="td text-slate-500">{m.generic_master || m.generic_name}</td>
                     <td className="td text-slate-500">{m.manufacturer_name}</td>
                     <td className="td text-right"><Badge tone={m.stock <= (m.reorder_level || 0) ? 'amber' : 'green'}>{m.stock}</Badge></td>
                     <td className="td text-right font-semibold">{fmt(m.sale_price)}</td>
