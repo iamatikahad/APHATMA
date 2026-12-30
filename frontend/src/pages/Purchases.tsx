@@ -55,12 +55,14 @@ export default function Purchases() {
                 <Td className="text-right font-medium">{fmt(p.net_amount)}</Td>
                 <Td className="text-right">{fmt(p.paid_amount)}</Td>
                 <Td className="text-right"><span className={Number(p.due_amount) > 0 ? 'font-semibold text-amber-600' : ''}>{fmt(p.due_amount)}</span></Td>
-                <Td><Badge tone={p.status === 'CONFIRMED' ? 'green' : p.status === 'DRAFT' ? 'amber' : 'slate'}>{p.status}</Badge></Td>
+                <Td><Badge tone={p.status === 'CONFIRMED' ? 'green' : p.status === 'DRAFT' ? 'amber' : 'slate'}>{p.status}</Badge>
+                  {p.pay_status && <div className="mt-1"><Badge tone={p.pay_status === 'Paid' ? 'green' : p.pay_status === 'Partial' ? 'amber' : 'red'}>{p.pay_status}</Badge></div>}
+                </Td>
                 <Td>
                   <div className="flex gap-1">
                     <button className="btn-ghost !px-2 !py-1 text-navy-600" title="View" onClick={() => setView(p)}><Eye size={15} /></button>
                     {p.status === 'DRAFT' && <>
-                      <button className="btn-ghost !px-2 !py-1 text-brand-600" title="Confirm (receive stock)" onClick={() => act(() => post(`/api/purchases/${p.pur_id}/confirm`, { payments: [{ method: 'CASH', amount: p.net_amount }] }))}><CheckCircle2 size={15} /></button>
+                      <button className="btn-ghost !px-2 !py-1 text-brand-600" title="Confirm (receive stock, full due)" onClick={() => act(() => post(`/api/purchases/${p.pur_id}/confirm`, { payments: [] }))}><CheckCircle2 size={15} /></button>
                       <button className="btn-ghost !px-2 !py-1 text-red-500" title="Cancel" onClick={() => confirm('Cancel this purchase?') && act(() => post(`/api/purchases/${p.pur_id}/cancel`))}><XCircle size={15} /></button>
                     </>}
                   </div>
@@ -103,8 +105,10 @@ function PurchaseModal({ open, onClose, suppliers, warehouses, medicines, branch
         supplier_id: Number(supplierId), warehouse_id: wh.warehouse_id, pur_date: purDate || undefined,
         items: valid.map(i => ({ med_id: i.med_id, batch_no: i.batch_no, expiry_date: i.expiry_date, qty: i.qty, rate: i.rate, discount: i.discount, tax: i.tax })),
       });
-      // confirm immediately, paying full amount by default (edit later via payments)
-      await post(`/api/purchases/${r.pur_id}/confirm`, { payments: [{ method: payMethod, amount: Number(paid) || total }] });
+      // confirm immediately; paid=blank means pay in full, 0 means full due
+      const payAmt = paid.trim() === '' ? total : Number(paid);
+      if (!isFinite(payAmt) || payAmt < 0) { setBusy(false); return setErr('Paid amount must be a positive number or 0'); }
+      await post(`/api/purchases/${r.pur_id}/confirm`, { payments: payAmt > 0 ? [{ method: payMethod, amount: payAmt }] : [] });
       onDone();
     } catch (e: any) { setErr(e.message); }
     finally { setBusy(false); }
@@ -164,9 +168,14 @@ function PurchaseModal({ open, onClose, suppliers, warehouses, medicines, branch
           <Field label="Payment on confirm">
             <PayMethodSelect value={payMethod} onChange={setPayMethod} />
           </Field>
-          <Field label={`Paid (due = ${fmt(Math.max(0, total - (Number(paid) || 0)))})`}>
+          <Field label={`Paid (due = ${fmt(Math.max(0, total - (paid.trim() === '' ? total : (Number(paid) || 0))))})`}>
             <Input className="w-36" value={paid} onChange={e => setPaid(e.target.value)} placeholder={String(total.toFixed(2))} />
           </Field>
+          <div className="pb-1 text-xs font-medium">
+            {(() => { const pa = paid.trim() === '' ? total : (Number(paid) || 0);
+              const st = pa <= 0 ? 'Due' : pa < total - 0.004 ? 'Partial' : 'Paid';
+              return <span className={st === 'Paid' ? 'text-brand-600' : st === 'Partial' ? 'text-amber-600' : 'text-red-500'}>Status: {st}</span>; })()}
+          </div>
         </div>
         <div className="text-right">
           <div className="text-xs text-slate-500">Purchase Total</div>

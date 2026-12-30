@@ -5,7 +5,10 @@ import { q, one } from '../db.js';
 export function mountPurchases(app){
   app.get('/api/purchases', async (req,res)=>{
     try{
-      const b={}; let sql=`select h.pur_id,h.pur_no,s.supplier_name,h.pur_date,h.status,h.total_amount,h.net_amount,h.paid_amount,h.due_amount,h.grn_no
+      const b={}; let sql=`select h.pur_id,h.pur_no,s.supplier_name,h.pur_date,h.status,h.total_amount,h.net_amount,h.paid_amount,h.due_amount,h.grn_no,
+        case when nvl(h.paid_amount,0)<=0 then 'Due'
+             when nvl(h.paid_amount,0) < nvl(h.net_amount,0)-0.004 then 'Partial'
+             else 'Paid' end pay_status
         from pur_header h left join par_supplier s on s.supplier_id=h.supplier_id where 1=1`;
       if(req.query.status){sql+=` and h.status=:st`;b.st=req.query.status;}
       if(req.query.from){sql+=` and h.pur_date>=to_date(:f,'YYYY-MM-DD')`;b.f=req.query.from;}

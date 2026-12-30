@@ -86,6 +86,26 @@ export function mountParties(app){
             l_j := apharma.pkg_finance.post_journal(systimestamp,:nar,'PARTY_PAYMENT',:rid,:ref,l_cl,:u);
             :j := l_j; end;`,
           {nar:`${b.party_type==='C'?'Customer receipt':'Supplier payment'} ${b.reference_no||''}`.trim(),rid:payId,ref:b.reference_no||null,lines:JSON.stringify(lines),u:'api',j:{dir:oracledb.BIND_OUT,type:oracledb.NUMBER}},{outFormat:oracledb.OUT_FORMAT_OBJECT});
+        // allocate the payment FIFO across open documents so header
+        // paid_amount/due_amount (and therefore supplier/customer dues) stay accurate
+        const docs = b.party_type==='S'
+          ? await conn.execute(`select pur_id id, due_amount due from pur_header
+              where supplier_id=:pid and status='CONFIRMED' and due_amount>0
+              order by pur_date, pur_id`,{pid:b.party_id},{outFormat:oracledb.OUT_FORMAT_OBJECT})
+          : await conn.execute(`select sal_id id, due_amount due from sal_header
+              where customer_id=:pid and status='CONFIRMED' and due_amount>0
+              order by sale_date, sal_id`,{pid:b.party_id},{outFormat:oracledb.OUT_FORMAT_OBJECT});
+        let rem=amt;
+        for(const d of docs.rows){
+          if(rem<=0.004) break;
+          const alloc=Math.min(rem, Number(d.DUE));
+          if(alloc<=0) continue;
+          if(b.party_type==='S')
+            await conn.execute(`update pur_header set paid_amount=nvl(paid_amount,0)+:a, due_amount=due_amount-:a where pur_id=:id`,{a:alloc,id:d.ID});
+          else
+            await conn.execute(`update sal_header set paid_amount=nvl(paid_amount,0)+:a, due_amount=due_amount-:a where sal_id=:id`,{a:alloc,id:d.ID});
+          rem-=alloc;
+        }
         await conn.commit();
       }catch(e){ await conn.rollback(); await conn.close(); throw e; }
       await conn.close();

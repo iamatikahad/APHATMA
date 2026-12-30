@@ -45,7 +45,9 @@ export function mountCrud(app, base, table, cfg) {
 
   app.post(base, async (req,res)=>{
     try{
-      const b=req.body||{}; const names=cols.filter(c=>b[c]!==undefined && c!==pkc);
+      const b=req.body||{};
+      // drop empty strings so Oracle column defaults apply instead of inserting NULL into NOT NULL cols
+      const names=cols.filter(c=>b[c]!==undefined && b[c]!=='' && c!==pkc);
       names.forEach(n=>{ b[n]=normStr(b[n]); });
       if(cfg.autoCode && (b[cfg.autoCode.col]===undefined||b[cfg.autoCode.col]==='')){
         const { pool: p2 } = await import('./db.js');

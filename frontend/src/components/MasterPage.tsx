@@ -88,7 +88,7 @@ export default function MasterPage({ title, endpoint, cols, searchCols, initial,
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {cols.map((c: any) => c.key !== pk && !c.noForm && (
             <Field key={c.key} label={c.label + (c.required ? ' *' : '')} className={c.full ? 'sm:col-span-2' : ''}>
-              {c.type === 'select' ? (
+              {(c.type === 'select' || (c.type === 'badge' && c.options)) ? (
                 <Select value={edit[c.key] ?? ''} onChange={e => setEdit({ ...edit, [c.key]: e.target.value })}>
                   <option value="">—</option>
                   {(c.options || []).map((o: any) => <option key={o.value ?? o} value={o.value ?? o}>{o.label ?? o}</option>)}
