@@ -8,15 +8,15 @@ import PayMethodSelect from '../components/PayMethodSelect';
 
 const custCols = [
   { key: 'customer_id', pk: true },
-  { key: 'customer_code', label: 'Code' },
   { key: 'customer_name', label: 'Name', required: true },
-  { key: 'phone', label: 'Phone' },
-  { key: 'address', label: 'Address' },
-  { key: 'opening_balance', label: 'Opening Bal', render: (r: any) => fmt(r.opening_balance) },
-  { key: 'status', label: 'Status', type: 'badge', options: [{ value: 'A', label: 'Active' }, { value: 'I', label: 'Inactive' }] },
-  { key: 'phone2', label: 'Phone 2', hide: true },
-  { key: 'email', label: 'Email', hide: true },
-  { key: 'opening_date', label: 'Opening Date', type: 'date', hide: true },
+  { key: 'phone', label: 'Phone', required: true },
+  { key: 'address', label: 'Address', full: true },
+  { key: 'customer_code', label: 'Code', advanced: true },
+  { key: 'opening_balance', label: 'Opening Bal', render: (r: any) => fmt(r.opening_balance), advanced: true },
+  { key: 'status', label: 'Status', type: 'badge', options: [{ value: 'A', label: 'Active' }, { value: 'I', label: 'Inactive' }], advanced: true },
+  { key: 'phone2', label: 'Phone 2', hide: true, advanced: true },
+  { key: 'email', label: 'Email', hide: true, advanced: true },
+  { key: 'opening_date', label: 'Opening Date', type: 'date', hide: true, advanced: true },
   { key: '_act', label: '', noForm: true, render: (r: any) => <PartyActions r={r} kind="C" setStmt={setStmtC} setPay={setPayC} /> },
 ];
 const suppCols = [
@@ -56,7 +56,7 @@ export function Customers() {
   return (
     <>
       <MasterPage endpoint="/api/customers" title="Customers" sub="Profiles, dues and payment history" cols={custCols}
-        initial={Object.fromEntries(custCols.filter(c => !c.pk && c.key !== '_act').map(c => [c.key, '']))} />
+        initial={{ customer_name: '', phone: '', address: '', customer_code: '', phone2: '', email: '', opening_balance: '0', opening_date: '', status: 'A' }} />
       <StatementModal open={!!stmt} onClose={() => _setStmt(null)} title={stmt?.customer_name} data={data} kind="customer" />
       <PaymentModal key={`${pay?.party_type}-${pay?.party_id}`} open={!!pay} onClose={() => _setPay(null)} party={pay} onDone={() => { _setPay(null); qc.invalidateQueries(); }} />
     </>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post, put, del, fmt } from '../lib/api';
 import { Card, PageHeader, Table, Th, Td, Input, Select, Field, Modal, Badge, Empty, Spinner, ErrorBox, Tabs } from '../components/ui';
@@ -11,6 +11,8 @@ export default function MasterPage({ title, endpoint, cols, searchCols, initial,
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState<any>(null); // null=closed, {}=new, row=edit
   const [err, setErr] = useState('');
+  const [showAdv, setShowAdv] = useState(false);
+  useEffect(() => { if (!edit) setShowAdv(false); }, [edit]);
   const { data, isLoading } = useQuery({
     queryKey: [endpoint, q],
     queryFn: () => get(`${endpoint}?limit=500${q ? `&q=${encodeURIComponent(q)}` : ''}`),
@@ -85,8 +87,13 @@ export default function MasterPage({ title, endpoint, cols, searchCols, initial,
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.[pk] ? 'Edit' : 'New'}>
         {!edit ? null : (<>
         <ErrorBox msg={err} />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {cols.map((c: any) => c.key !== pk && !c.noForm && (
+        {(() => {
+          const isEdit = !!edit?.[pk];
+          const advOpen = showAdv || isEdit;
+          const formCols = cols.filter((c: any) => c.key !== pk && !c.noForm);
+          const primary = formCols.filter((c: any) => !c.advanced);
+          const advanced = formCols.filter((c: any) => c.advanced);
+          const renderField = (c: any) => (
             <Field key={c.key} label={c.label + (c.required ? ' *' : '')} className={c.full ? 'sm:col-span-2' : ''}>
               {(c.type === 'select' || (c.type === 'badge' && c.options)) ? (
                 <Select value={edit[c.key] ?? ''} onChange={e => setEdit({ ...edit, [c.key]: e.target.value })}>
@@ -100,8 +107,26 @@ export default function MasterPage({ title, endpoint, cols, searchCols, initial,
                   value={edit[c.key] ?? ''} onChange={e => setEdit({ ...edit, [c.key]: e.target.value })} />
               )}
             </Field>
-          ))}
-        </div>
+          );
+          return (<>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {primary.map(renderField)}
+            </div>
+            {advanced.length > 0 && (
+              <div className="mt-3">
+                <button type="button" onClick={() => setShowAdv(v => !v)}
+                  className="text-xs font-medium text-navy-600 hover:text-navy-800">
+                  {advOpen ? '▾' : '▸'} More Details (Optional)
+                </button>
+                {advOpen && (
+                  <div className="mt-2 grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
+                    {advanced.map(renderField)}
+                  </div>
+                )}
+              </div>
+            )}
+          </>);
+        })()}
         <div className="mt-5 flex justify-end gap-2">
           <button className="btn-outline" onClick={() => setEdit(null)}>Cancel</button>
           <button className="btn-emerald" onClick={save}>Save</button>
