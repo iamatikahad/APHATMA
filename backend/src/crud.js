@@ -1,6 +1,7 @@
 import oracledb from 'oracledb';
 import { q, one, tx, exec } from './db.js';
 import { friendlyError } from './logger.js';
+import { emitChange } from './sse.js';
 
 // trim + collapse internal whitespace so multi-word values store cleanly
 const normStr = v => typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : v;
@@ -75,6 +76,7 @@ export function mountCrud(app, base, table, cfg) {
         rid=r.outBinds.rid;
         await conn.commit();
       } finally { await conn.close(); }
+      emitChange(base);
       res.json({ok:true,id:rid});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });
@@ -94,6 +96,7 @@ export function mountCrud(app, base, table, cfg) {
       const conn=await (await import('./db.js')).pool.getConnection();
       try{ await conn.execute(sql,binds); await conn.commit(); } finally{ await conn.close(); }
       if(cfg.afterUpdate){ try{ await cfg.afterUpdate(req.params.id, b); }catch(_){} }
+      emitChange(base);
       res.json({ok:true});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });
@@ -104,10 +107,12 @@ export function mountCrud(app, base, table, cfg) {
       if(softStatus){
         // safe deactivation: never hard-delete master rows referenced by transactions
         await q(`update ${table} set ${softStatus.col}=:sv where ${pkc}=:id`,{sv:softStatus.val,id:req.params.id});
+        emitChange(base);
         res.json({ok:true,deactivated:true});
         return;
       }
       await q(`delete from ${table} where ${pkc}=:id`,{id:req.params.id}).catch(async e=>{throw e});
+      emitChange(base);
       res.json({ok:true});
     }catch(e){
       if(friendlyError(e)&&friendlyError(e).includes('ORA-02292')) return res.status(400).json({error:'Record is referenced by other data'});

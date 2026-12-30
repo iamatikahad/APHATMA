@@ -2,6 +2,7 @@ import oracledb from 'oracledb';
 import { friendlyError } from '../logger.js';
 import { q, one } from '../db.js';
 import { mountCrud } from '../crud.js';
+import { emitChange } from '../sse.js';
 
 export function mountParties(app){
   // exact phone lookup for POS member auto-fill (digits-only comparison)
@@ -112,7 +113,7 @@ export function mountParties(app){
         await conn.commit();
       }catch(e){ await conn.rollback(); await conn.close(); throw e; }
       await conn.close();
-      res.json({ok:true});
+      emitChange('payments'); res.json({ok:true});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });
 }

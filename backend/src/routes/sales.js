@@ -1,6 +1,7 @@
 import oracledb from 'oracledb';
 import { friendlyError } from '../logger.js';
 import { q, one } from '../db.js';
+import { emitChange } from '../sse.js';
 
 async function callPkg(conn, sql, binds){
   try{
@@ -84,6 +85,7 @@ export function mountSales(app){
           {p:JSON.stringify(payload),u:'api',o:{dir:oracledb.BIND_OUT,type:oracledb.VARCHAR2,size:4000}});
         inv=ob.o;
       }finally{ await conn.close(); }
+      emitChange('sales');
       res.json({ok:true,invoice:inv});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });
@@ -93,6 +95,7 @@ export function mountSales(app){
       const conn=await pool.getConnection();
       try{ await callPkg(conn,`begin apharma.pkg_sales.cancel_sale(:id,:u,:r); end;`,{id:req.params.id,u:'api',r:req.body?.reason||null}); }
       finally{ await conn.close(); }
+      emitChange('sales');
       res.json({ok:true});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });
@@ -108,6 +111,7 @@ export function mountSales(app){
            o:{dir:oracledb.BIND_OUT,type:oracledb.NUMBER}});
         rid=ob.o;
       }finally{ await conn.close(); }
+      emitChange('sales');
       res.json({ok:true,return_id:rid});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });

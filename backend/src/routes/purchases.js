@@ -1,6 +1,7 @@
 import oracledb from 'oracledb';
 import { friendlyError } from '../logger.js';
 import { q, one } from '../db.js';
+import { emitChange } from '../sse.js';
 
 export function mountPurchases(app){
   app.get('/api/purchases', async (req,res)=>{
@@ -62,6 +63,7 @@ export function mountPurchases(app){
         await conn.commit();
       }catch(e){ await conn.rollback(); await conn.close(); throw e; }
       await conn.close();
+      emitChange('purchases');
       res.json({ok:true,pur_id:purId});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });
@@ -79,6 +81,7 @@ export function mountPurchases(app){
         await conn.commit();
       }catch(e){ await conn.rollback(); await conn.close(); throw e; }
       await conn.close();
+      emitChange('purchases');
       res.json({ok:true});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });
@@ -88,7 +91,7 @@ export function mountPurchases(app){
       const conn=await pool.getConnection();
       try{ await conn.execute(`begin apharma.pkg_purchase.cancel_purchase(:id,:u); end;`,{id:req.params.id,u:'api'}); await conn.commit(); }
       catch(e){ await conn.rollback(); await conn.close(); throw e; }
-      await conn.close(); res.json({ok:true});
+      await conn.close(); emitChange('purchases'); res.json({ok:true});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });
   // purchase return
@@ -105,7 +108,7 @@ export function mountPurchases(app){
         retId=r.outBinds.o;
         await conn.commit();
       }catch(e){ await conn.rollback(); await conn.close(); throw e; }
-      await conn.close(); res.json({ok:true,return_id:retId});
+      await conn.close(); emitChange('purchases'); res.json({ok:true,return_id:retId});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });
   app.get('/api/purchase-returns', async (req,res)=>{

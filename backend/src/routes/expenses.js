@@ -1,6 +1,7 @@
 import oracledb from 'oracledb';
 import { friendlyError } from '../logger.js';
 import { q, one } from '../db.js';
+import { emitChange } from '../sse.js';
 
 export function mountExpenses(app){
   app.get('/api/expenses', async (req,res)=>{
@@ -34,7 +35,7 @@ export function mountExpenses(app){
           {eid:{dir:oracledb.BIND_OUT,type:oracledb.NUMBER},cat:b.exp_cat_id,br:b.branch_id,dt:b.exp_date?new Date(b.exp_date):null,amt,pm:b.payment_method||'CASH',acct:b.account_id,desc:b.description,u:'api'});
         await conn.commit();
       }catch(e){ await conn.rollback(); await conn.close(); throw e; }
-      await conn.close(); res.json({ok:true});
+      await conn.close(); emitChange('expenses'); res.json({ok:true});
     }catch(e){res.status(400).json({error:friendlyError(e)});}
   });
 }

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './lib/auth';
+import { subscribeLive } from './lib/live';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -28,9 +29,18 @@ function Guard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+// Live sync: server-sent events -> invalidate active queries only.
+// Refetches list/table data; never resets open forms, inputs, or POS cart.
+function LiveSync() {
+  const qc = useQueryClient();
+  useEffect(() => subscribeLive(() => qc.invalidateQueries()), [qc]);
+  return null;
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={qc}>
+      <LiveSync />
       <AuthProvider>
         <BrowserRouter>
           <Routes>

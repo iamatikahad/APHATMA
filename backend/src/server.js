@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit';
 import 'dotenv/config';
 import { authMiddleware, login, refresh, logout, signToken, verifyPassword, hashPassword, getUserRow, issueRefreshToken, revokeUserSessions, auditLog } from './auth.js';
 import { mountRoutes } from './routes/index.js';
+import { sseHandler } from './sse.js';
 import { logError } from './logger.js';
 
 const app = express();
@@ -106,6 +107,7 @@ app.post('/api/auth/change-credentials', authMiddleware, async (req,res)=>{
   } catch(e){ logError('change-credentials', e); res.status(500).json({error:'Could not update credentials'}); }
 });
 
+app.get('/api/events', sseHandler);
 app.use('/api', apiLimiter, authMiddleware);
 mountRoutes(app);
 
