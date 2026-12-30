@@ -105,9 +105,12 @@ function PurchaseModal({ open, onClose, suppliers, warehouses, medicines, branch
         supplier_id: Number(supplierId), warehouse_id: wh.warehouse_id, pur_date: purDate || undefined,
         items: valid.map(i => ({ med_id: i.med_id, batch_no: i.batch_no, expiry_date: i.expiry_date, qty: i.qty, rate: i.rate, discount: i.discount, tax: i.tax })),
       });
-      // confirm immediately; paid=blank means pay in full, 0 means full due
-      const payAmt = paid.trim() === '' ? total : Number(paid);
+      // confirm immediately; paid blank/0 = full due, otherwise pay entered amount (capped at server net)
+      const det = await get(`/api/purchases/${r.pur_id}`);
+      const net = Number(det?.header?.net_amount ?? total);
+      let payAmt = paid.trim() === '' ? 0 : Number(paid);
       if (!isFinite(payAmt) || payAmt < 0) { setBusy(false); return setErr('Paid amount must be a positive number or 0'); }
+      if (payAmt > net) payAmt = net;
       await post(`/api/purchases/${r.pur_id}/confirm`, { payments: payAmt > 0 ? [{ method: payMethod, amount: payAmt }] : [] });
       onDone();
     } catch (e: any) { setErr(e.message); }
@@ -168,13 +171,14 @@ function PurchaseModal({ open, onClose, suppliers, warehouses, medicines, branch
           <Field label="Payment on confirm">
             <PayMethodSelect value={payMethod} onChange={setPayMethod} />
           </Field>
-          <Field label={`Paid (due = ${fmt(Math.max(0, total - (paid.trim() === '' ? total : (Number(paid) || 0))))})`}>
-            <Input className="w-36" value={paid} onChange={e => setPaid(e.target.value)} placeholder={String(total.toFixed(2))} />
+          <Field label="Paid">
+            <Input className="w-36" value={paid} onChange={e => setPaid(e.target.value)} placeholder="0" />
           </Field>
           <div className="pb-1 text-xs font-medium">
-            {(() => { const pa = paid.trim() === '' ? total : (Number(paid) || 0);
-              const st = pa <= 0 ? 'Due' : pa < total - 0.004 ? 'Partial' : 'Paid';
-              return <span className={st === 'Paid' ? 'text-brand-600' : st === 'Partial' ? 'text-amber-600' : 'text-red-500'}>Status: {st}</span>; })()}
+            {(() => { const pa = paid.trim() === '' ? 0 : (Number(paid) || 0);
+              const d = Math.max(0, total - pa);
+              const st = pa <= 0 ? `Due — ${fmt(d)}` : pa < total - 0.004 ? `Partial — due ${fmt(d)}` : 'Paid';
+              return <span className={st === 'Paid' ? 'text-brand-600' : pa <= 0 ? 'text-red-500' : 'text-amber-600'}>Status: {st}</span>; })()}
           </div>
         </div>
         <div className="text-right">
