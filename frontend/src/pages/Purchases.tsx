@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post, fmt } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -90,6 +90,9 @@ function PurchaseModal({ open, onClose, suppliers, warehouses, medicines, branch
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // reset payment field every time the form opens — never auto-fill from total
+  useEffect(() => { if (open) { setPaid(''); setErr(''); } }, [open]);
+
   const wh = warehouses.find((w: any) => w.warehouse_id === Number(whId)) || warehouses.find((w: any) => w.branch_id === branchId && w.is_default === 'Y') || warehouses[0];
   const total = items.reduce((s, i) => s + i.qty * i.rate - i.discount + i.tax, 0);
 
@@ -172,7 +175,7 @@ function PurchaseModal({ open, onClose, suppliers, warehouses, medicines, branch
             <PayMethodSelect value={payMethod} onChange={setPayMethod} />
           </Field>
           <Field label="Paid">
-            <Input className="w-36" value={paid} onChange={e => setPaid(e.target.value)} placeholder="0" />
+            <Input className="w-36" value={paid} onChange={e => setPaid(e.target.value)} placeholder="0" autoComplete="off" />
           </Field>
           <div className="pb-1 text-xs font-medium">
             {(() => { const pa = paid.trim() === '' ? 0 : (Number(paid) || 0);
