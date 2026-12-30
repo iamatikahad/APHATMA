@@ -121,7 +121,7 @@ export function mountRoutes(app) {
   // medicine stock detail (batches)
   mountParties(app); mountPurchases(app); mountSales(app); mountInventory(app);
   mountExpenses(app); mountFinance(app); mountReports(app); mountAdmin(app); mountMasters2(app);
-  mountAccounting(app); mountHr(app);
+  mountAccounting(app); mountHr(app); mountManuLedger(app);
 
   app.get('/api/medicines/:id/stock', async (req,res)=>{
     try{
@@ -145,3 +145,4 @@ import { mountAdmin } from './admin.js';
 import { mountMasters2 } from './masters2.js';
 import { mountAccounting } from './accounting.js';
 import { mountHr } from './hr.js';
+import { mountManuLedger } from './manuLedger.js';

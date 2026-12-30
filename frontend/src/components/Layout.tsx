@@ -15,6 +15,7 @@ const NAV: { group: string; items: { to: string; label: string; icon: any; end?:
   { group: 'Sales', items: [
     { to: '/sales', label: 'Sales & Invoices', icon: ReceiptText },
     { to: '/purchases', label: 'Purchases', icon: Truck },
+    { to: '/mfr-ledger', label: 'Mfr Ledger', icon: Landmark },
   ]},
   { group: 'Inventory', items: [
     { to: '/medicines', label: 'Medicines', icon: Pill },
@@ -36,7 +37,7 @@ const NAV: { group: string; items: { to: string; label: string; icon: any; end?:
 ];
 
 const TITLES: Record<string, string> = {
-  '/': 'Dashboard', '/pos': 'POS / Billing', '/sales': 'Sales & Invoices', '/purchases': 'Purchases',
+  '/': 'Dashboard', '/pos': 'POS / Billing', '/sales': 'Sales & Invoices', '/purchases': 'Purchases', '/mfr-ledger': 'Manufacturer Ledger',
   '/medicines': 'Medicines', '/inventory': 'Inventory', '/customers': 'Customers', '/suppliers': 'Suppliers',
   '/expenses': 'Expenses', '/finance': 'Finance & Accounts', '/reports': 'Reports',
   '/admin': 'Administration', '/about': 'About',

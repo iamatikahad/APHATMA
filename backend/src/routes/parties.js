@@ -100,8 +100,11 @@ export function mountParties(app){
           if(rem<=0.004) break;
           const alloc=Math.min(rem, Number(d.DUE));
           if(alloc<=0) continue;
-          if(b.party_type==='S')
+          if(b.party_type==='S'){
             await conn.execute(`update pur_header set paid_amount=nvl(paid_amount,0)+:a, due_amount=due_amount-:a where pur_id=:id`,{a:alloc,id:d.ID});
+            const { applyPaymentToManufacturers } = await import('./manuLedger.js');
+            await applyPaymentToManufacturers(conn, Number(d.ID), alloc, 'PAY', payId, 'api');
+          }
           else
             await conn.execute(`update sal_header set paid_amount=nvl(paid_amount,0)+:a, due_amount=due_amount-:a where sal_id=:id`,{a:alloc,id:d.ID});
           rem-=alloc;

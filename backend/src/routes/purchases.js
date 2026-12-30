@@ -74,6 +74,8 @@ export function mountPurchases(app){
       try{
         await conn.execute(`begin apharma.pkg_purchase.confirm_purchase(:id,:pay,:u); end;`,
           {id:req.params.id,pay:pays,u:'api'});
+        const { recordPurchaseLedger } = await import('./manuLedger.js');
+        await recordPurchaseLedger(conn, Number(req.params.id), 'api');
         await conn.commit();
       }catch(e){ await conn.rollback(); await conn.close(); throw e; }
       await conn.close();

@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard';
 import POS from './pages/POS';
 import Sales from './pages/Sales';
 import Purchases from './pages/Purchases';
+import ManuLedger from './pages/ManuLedger';
 import Medicines from './pages/Medicines';
 import Inventory from './pages/Inventory';
 import { Customers, Suppliers } from './pages/Parties';
@@ -39,6 +40,7 @@ export default function App() {
               <Route path="/pos" element={<POS />} />
               <Route path="/sales" element={<Sales />} />
               <Route path="/purchases" element={<Purchases />} />
+              <Route path="/mfr-ledger" element={<ManuLedger />} />
               <Route path="/medicines" element={<Medicines />} />
               <Route path="/inventory" element={<Inventory />} />
               <Route path="/customers" element={<Customers />} />
