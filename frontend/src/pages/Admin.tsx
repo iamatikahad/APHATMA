@@ -331,7 +331,7 @@ function LogoBox() {
 const PREVIEW_HEADER: any = {
   inv_no: 'INV-2026-000001', sale_date: new Date().toISOString(),
   customer_name: 'Sample Customer', cust_phone: '01700000000',
-  cashier_name: 'System Administrator', company_name: 'A Pharma ERP',
+  cashier_name: 'System Administrator', company_name: 'AR Pharma',
   company_address: '123 Pharmacy Street, Dhaka', company_phone: '+880-2-0000000',
   company_email: 'info@apharma.com', company_website: 'www.apharma.com',
   company_tax_id: 'TIN-000000000', branch_name: 'Main Branch',

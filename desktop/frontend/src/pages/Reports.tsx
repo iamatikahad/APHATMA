@@ -143,7 +143,7 @@ export default function Reports() {
 
       {/* print-only branded report */}
       <div id="report-print" className="print-only bg-white p-6 text-sm">
-        <div className="mb-1 text-lg font-bold text-navy-900">A Pharma ERP</div>
+        <div className="mb-1 text-lg font-bold text-navy-900">AR Pharma</div>
         <div className="mb-3 text-[11px] text-slate-500">Powered by Kignature LLC · © 2026 Kignature LLC. All Rights Reserved.</div>
         <div className="mb-1 text-base font-bold uppercase tracking-wide text-brand-700">{title}</div>
         <div className="mb-3 text-xs text-slate-600">

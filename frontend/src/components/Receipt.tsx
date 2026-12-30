@@ -77,7 +77,7 @@ export default function Receipt({ header: h, lines = [], payments = [], settings
   const paper = s.paper_size === '58mm' ? 'paper-58' : s.paper_size === 'A4' ? 'paper-a4' : 'paper-80';
   const fsize = s.font_size === 'small' ? 'fs-small' : s.font_size === 'large' ? 'fs-large' : '';
   const logo = useLogo(show('show_logo'));
-  const co = h?.company_name || 'A Pharma ERP';
+  const co = h?.company_name || 'AR Pharma';
   const items = lines || [];
   const pays = payments || [];
   const totalMrp = items.reduce((s2: number, l: any) => s2 + Number(l.qty || 0) * Number(l.rate || 0), 0);

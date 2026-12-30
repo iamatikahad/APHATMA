@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Pill, Lock, User } from 'lucide-react';
+import { Lock, User } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { ErrorBox, Input } from '../components/ui';
 
@@ -23,10 +23,8 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center bg-navy-950 p-4">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center text-white">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-brand-600 shadow-lg">
-            <Pill size={28} />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">A Pharma ERP</h1>
+          <img src="/icon.png" alt="AR Pharma" className="mx-auto mb-4 h-14 w-14 rounded-xl object-cover shadow-lg" />
+          <h1 className="text-2xl font-bold tracking-tight">AR Pharma</h1>
           <p className="mt-1 text-sm text-slate-400">Pharmacy Management System</p>
           <p className="mt-1 text-[11px] font-medium uppercase tracking-widest text-slate-500">Enterprise Edition · v1.1.0</p>
         </div>

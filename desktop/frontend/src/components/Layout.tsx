@@ -48,10 +48,10 @@ function Sidebar({ collapsed, setOpen }: { collapsed: boolean; setOpen: (v: bool
     <div className="flex h-full flex-col bg-navy-950 text-slate-300">
       {/* brand */}
       <div className={cn('flex h-16 items-center border-b border-white/10', collapsed ? 'justify-center px-2' : 'gap-3 px-5')}>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-brand-600 text-white"><Pill size={19} /></div>
+        <img src="/icon.png" alt="AR Pharma" className="h-9 w-9 shrink-0 rounded-md object-cover" />
         {!collapsed && (
           <div className="min-w-0">
-            <div className="truncate text-sm font-bold tracking-tight text-white">A Pharma ERP</div>
+            <div className="truncate text-sm font-bold tracking-tight text-white">AR Pharma</div>
             <div className="truncate text-[10px] font-medium uppercase tracking-widest text-slate-400">by Kignature</div>
           </div>
         )}
@@ -97,7 +97,7 @@ export default function Layout() {
   const [menu, setMenu] = useState(false);
   const nav = useNavigate();
   const loc = useLocation();
-  const title = TITLES[loc.pathname] || 'A Pharma ERP';
+  const title = TITLES[loc.pathname] || 'AR Pharma';
 
   return (
     <div className="flex h-screen overflow-hidden print:h-auto print:overflow-visible">
@@ -121,7 +121,7 @@ export default function Layout() {
               {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
             </button>
             <div className="flex items-center gap-2 text-sm">
-              <span className="hidden text-slate-400 sm:inline">A Pharma ERP</span>
+              <span className="hidden text-slate-400 sm:inline">AR Pharma</span>
               <span className="hidden text-slate-300 sm:inline">/</span>
               <span className="font-semibold text-navy-900">{title}</span>
             </div>
