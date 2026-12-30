@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+html { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }
+body { @apply bg-[#f4f5f7] text-slate-800 antialiased; font-feature-settings: 'cv02','cv03','cv04','cv11'; }
+
+::selection { @apply bg-navy-200 text-navy-900; }
+
+/* slim, quiet scrollbars */
+* { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { @apply rounded-full bg-slate-300; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+@layer components {
+  /* ---------- buttons: one height, one radius ---------- */
+  .btn { @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3.5 text-sm font-medium transition-colors duration-150 select-none disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-300; }
+  .btn-primary { @apply btn bg-navy-800 text-white hover:bg-navy-900; }
+  .btn-emerald { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
+  .btn-ghost { @apply btn text-slate-600 hover:bg-slate-200/70 hover:text-slate-900; }
+  .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
+  .btn-outline { @apply btn border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 hover:border-slate-400; }
+
+  /* ---------- inputs: consistent height & focus ---------- */
+  .input { @apply h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-navy-500 focus:ring-2 focus:ring-navy-100 disabled:bg-slate-50 disabled:text-slate-400; }
+  .label { @apply mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500; }
+
+  /* ---------- surfaces ---------- */
+  .card { @apply rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,30,77,0.05)]; }
+
+  /* ---------- tables ---------- */
+  .th { @apply px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap border-b border-slate-200 bg-slate-50/80; }
+  .td { @apply px-3 py-2.5 text-sm text-slate-700 whitespace-nowrap; }
+  .badge { @apply inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold leading-4; }
+}
+
+/* subtle row hover for data tables */
+tbody tr { transition: background-color .12s ease; }
+
+/* print: hide app chrome, show invoice / report print area only */
+.print-only { display: none; }
+@page { size: auto; margin: 10mm; }
+@page receipt80 { size: 80mm auto; margin: 1.5mm; }
+@page receipt58 { size: 58mm auto; margin: 1mm; }
+
+/* ---------- thermal / invoice receipt ---------- */
+.receipt {
+  width: 72mm; margin: 0 auto; font-family: 'Inter', 'Segoe UI', 'Noto Sans Bengali', 'SolaimanLipi', sans-serif;
+  color: #000; font-size: 10.5px; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.receipt.paper-58 { width: 50mm; }
+.receipt.paper-a4 { width: 190mm; font-size: 12px; }
+.receipt.fs-small { font-size: 9px; }
+.receipt.fs-small .rc-co { font-size: 11px; }
+.receipt.fs-small .rc-title { font-size: 10.5px; }
+.receipt.fs-large { font-size: 12px; }
+.receipt.fs-large .rc-co { font-size: 15px; }
+.receipt.fs-large .rc-title { font-size: 14px; }
+.paper-a4 .rc-logo { max-width: 25mm; max-height: 25mm; }
+.paper-a4 .rc-items td { font-size: 12px; }
+.paper-a4 .rc-row { font-size: 12px; }
+.rc-kv-solo { margin-top: .5mm; }
+.receipt * { box-sizing: border-box; }
+.rc-head { text-align: center; }
+.rc-logo { max-width: 14mm; max-height: 14mm; object-fit: contain; margin-bottom: 1mm; }
+.rc-co { font-size: 13px; font-weight: 800; letter-spacing: .2px; }
+.rc-line { font-size: 9px; color: #222; }
+.rc-title { text-align: center; font-weight: 800; font-size: 12px; letter-spacing: 1.5px; margin: .8mm 0 .6mm; }
+.rc-rule { border-top: 1px solid #000; margin: .8mm 0; }
+.rc-rule-dots { border-top: 1px dotted #000; margin: .6mm 0; }
+.rc-info { display: flex; justify-content: space-between; gap: 2mm; }
+.rc-info-l, .rc-info-r { flex: 1; min-width: 0; }
+.rc-info-r { text-align: right; }
+.rc-invno { font-weight: 700; font-size: 11px; margin-bottom: .5mm; }
+.rc-kv { display: flex; justify-content: space-between; gap: 1mm; font-size: 9.5px; white-space: nowrap; overflow: hidden; }
+.rc-info-r .rc-kv span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.rc-pay { font-size: 9px; color: #333; }
+.rc-items { width: 100%; border-collapse: collapse; }
+.rc-items th { font-size: 8.5px; text-transform: uppercase; border-bottom: 1px solid #000; padding: .4mm 0; }
+.rc-items td { padding: .5mm 0; vertical-align: top; font-size: 10px; }
+.rc-item { border-bottom: 1px dotted #999; }
+.rc-item:last-child { border-bottom: none; }
+.rc-c { text-align: center; width: 6mm; }
+.rc-l { text-align: left; padding-right: 1mm; }
+.rc-r { text-align: right; white-space: nowrap; }
+.rc-amt { font-weight: 600; }
+.rc-med { font-weight: 600; word-break: break-word; }
+.rc-code { font-size: 8px; color: #444; }
+.rc-totals { margin-top: .5mm; }
+.rc-row { display: flex; justify-content: space-between; gap: 1mm; padding: .3mm 0; font-size: 10px; }
+.rc-val { font-weight: 600; white-space: nowrap; }
+.rc-bold { font-weight: 800; font-size: 11.5px; }
+.rc-boxed { border: 1px solid #000; padding: .6mm 1mm; margin: .8mm 0; }
+.rc-boxed .rc-val { font-size: 12.5px; }
+.rc-terms { font-size: 8.5px; text-align: justify; }
+.rc-terms-h { font-weight: 700; text-align: center; margin-bottom: .8mm; font-size: 9.5px; }
+.rc-terms p { margin: 0 0 .8mm; }
+.rc-foot { text-align: center; margin-top: .8mm; }
+.rc-foot > div:first-child { font-weight: 700; font-size: 11px; }
+.rc-foot2 { font-weight: 600; font-size: 10px; margin-top: .3mm; }
+
+@media print {
+  body * { visibility: hidden; }
+  #print-area, #print-area *, #report-print, #report-print * { visibility: visible; }
+  #print-area, #report-print { position: absolute; left: 0; top: 0; width: 100%; }
+  #receipt-print, #receipt-print * { visibility: visible; }
+  #receipt-print { position: absolute; left: 0; top: 0; width: 72mm; page: receipt80; }
+  #receipt-print.paper-58 { width: 50mm; page: receipt58; }
+  #receipt-print.paper-a4 { width: 190mm; page: auto; }
+  .no-print { display: none !important; }
+  .print-only { display: block !important; }
+}

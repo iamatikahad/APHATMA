@@ -50,3 +50,10 @@ instantclient/
 # Python cache
 __pycache__/
 *.pyc
+
+# Desktop app: keep generated icon assets, ignore other build output
+!desktop/build/
+desktop/build/*
+!desktop/build/icons/
+!desktop/build/icon.png
+!desktop/build/icon.jpeg

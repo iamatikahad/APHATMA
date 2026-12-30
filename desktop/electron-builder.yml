@@ -1,0 +1,26 @@
+appId: com.arpharma.desktop
+productName: AR Pharma
+directories:
+  output: dist-installer
+files:
+  - electron/**
+  - package.json
+publish:
+  - provider: github
+    owner: iatikahad
+    repo: APHATMA
+win:
+  icon: build/icons/win/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+mac:
+  icon: build/icons/mac/icon.icns
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: AR Pharma
+  artifactName: ARPharma-Setup.exe
+  deleteAppDataOnUninstall: false

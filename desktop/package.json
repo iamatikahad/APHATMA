@@ -1,0 +1,23 @@
+{
+  "name": "arpharma-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AR Pharma Pharmacy ERP",
+  "author": "AR Pharma",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build:frontend": "npm --prefix frontend run build",
+    "start": "electron .",
+    "dist": "electron-builder",
+    "dist:dir": "electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.12",
+    "pngjs": "^7.0.0",
+    "sharp": "^0.35.6"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}
